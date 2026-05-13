@@ -23,20 +23,32 @@ export async function fetchWithAuth(
   const { dispatch, getState } = thunkAPI
   const url = apiUrl(path)
 
-  const token = getState().auth.token
-  if (!token) throw new Error("Missing access token")
+  const buildHeaders = (token: string | null): Record<string, string> => ({
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    ...(options.body ? { "Content-Type": "application/json" } : {}),
+  })
 
+  const extraHeaders =
+    typeof options.headers === "object" && !(options.headers instanceof Headers)
+      ? (options.headers as Record<string, string>)
+      : {}
+
+  const token = getState().auth.token
+
+  // No token — make unauthenticated request (read-only endpoints are open)
+  if (!token) {
+    return fetch(url, {
+      ...options,
+      credentials: "include",
+      headers: { ...buildHeaders(null), ...extraHeaders },
+    })
+  }
+
+  // Authenticated request
   const response = await fetch(url, {
     ...options,
     credentials: "include",
-    headers: {
-      Authorization: `Bearer ${token}`,
-      ...(options.body ? { "Content-Type": "application/json" } : {}),
-      ...(typeof options.headers === "object" &&
-      !(options.headers instanceof Headers)
-        ? options.headers
-        : {}),
-    },
+    headers: { ...buildHeaders(token), ...extraHeaders },
   })
 
   if (response.status !== 401) return response
