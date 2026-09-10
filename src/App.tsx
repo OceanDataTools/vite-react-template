@@ -11,14 +11,8 @@ import {
   useLocation,
 } from "react-router-dom"
 import type { RootState } from "./app/store"
-import { logout } from "./features/auth/authSlice"
-import {
-  fetchUserProfileThunk,
-  restoreSessionThunk,
-} from "./features/auth/authThunks"
-import { onLogoutElsewhere } from "./features/auth/sessionSync"
-import type { AuthFeature } from "./features/authFeatures/authFeaturesSlice"
-import { fetchAuthFeaturesThunk } from "./features/authFeatures/authFeaturesSlice"
+import { fetchUserProfileThunk } from "./features/auth/authThunks"
+import { useAppVersion } from "./hooks/useAppVersion"
 import MainLayout from "./components/MainLayout"
 import { ForgotPasswordForm } from "./pages/ForgotPasswordForm"
 import { Home } from "./pages/Home"
@@ -91,10 +85,11 @@ export const ProtectedRoute = ({
 export const App = () => {
   const dispatch = useAppDispatch()
   const token = useAppSelector((state: RootState) => state.auth.token)
+  const version = useAppVersion()
 
   useEffect(() => {
-    document.title = `${AppConfig.project} v${AppConfig.version}`
-  }, [])
+    document.title = version ? `${AppConfig.project} v${version}` : AppConfig.project
+  }, [version])
 
   useEffect(() => {
     void dispatch(fetchAuthFeaturesThunk())
