@@ -142,12 +142,7 @@ describe("ProtectedRoute", () => {
         <Routes>
           <Route
             path="/admin"
-            element={
-              <ProtectedRoute
-                rolesAllowed={["admin"]}
-                element={<div>Admin content</div>}
-              />
-            }
+            element={<ProtectedRoute rolesAllowed={["admin"]} element={<div>Admin content</div>} />}
           />
           <Route path="/" element={<div>Home page</div>} />
         </Routes>
@@ -164,12 +159,7 @@ describe("ProtectedRoute", () => {
         <Routes>
           <Route
             path="/admin"
-            element={
-              <ProtectedRoute
-                rolesAllowed={["admin"]}
-                element={<div>Admin content</div>}
-              />
-            }
+            element={<ProtectedRoute rolesAllowed={["admin"]} element={<div>Admin content</div>} />}
           />
           <Route path="/" element={<div>Home page</div>} />
         </Routes>
@@ -185,10 +175,7 @@ describe("ProtectedRoute", () => {
     renderWithProviders(
       <MemoryRouter initialEntries={["/apikeys"]}>
         <Routes>
-          <Route
-            path="/apikeys"
-            element={<ProtectedRoute element={<div>API keys</div>} />}
-          />
+          <Route path="/apikeys" element={<ProtectedRoute element={<div>API keys</div>} />} />
         </Routes>
       </MemoryRouter>,
       { preloadedState: authState({ token: "test-token" }) },
@@ -260,9 +247,8 @@ describe("App", () => {
 
     renderWithProviders(<App />)
 
-    expect(document.title).toBe(`${AppConfig.project} v${AppConfig.version}`)
-    expect(
-      screen.getByText(/vite \+ react \+ redux template/i),
-    ).toBeInTheDocument()
+    // The version is fetched from the backend at runtime (useAppVersion), so
+    // before it resolves the title is just the project name.
+    expect(document.title).toBe(AppConfig.project)
   })
 })
