@@ -142,7 +142,12 @@ describe("ProtectedRoute", () => {
         <Routes>
           <Route
             path="/admin"
-            element={<ProtectedRoute rolesAllowed={["admin"]} element={<div>Admin content</div>} />}
+            element={
+              <ProtectedRoute
+                rolesAllowed={["admin"]}
+                element={<div>Admin content</div>}
+              />
+            }
           />
           <Route path="/" element={<div>Home page</div>} />
         </Routes>
@@ -159,7 +164,12 @@ describe("ProtectedRoute", () => {
         <Routes>
           <Route
             path="/admin"
-            element={<ProtectedRoute rolesAllowed={["admin"]} element={<div>Admin content</div>} />}
+            element={
+              <ProtectedRoute
+                rolesAllowed={["admin"]}
+                element={<div>Admin content</div>}
+              />
+            }
           />
           <Route path="/" element={<div>Home page</div>} />
         </Routes>
@@ -175,7 +185,10 @@ describe("ProtectedRoute", () => {
     renderWithProviders(
       <MemoryRouter initialEntries={["/apikeys"]}>
         <Routes>
-          <Route path="/apikeys" element={<ProtectedRoute element={<div>API keys</div>} />} />
+          <Route
+            path="/apikeys"
+            element={<ProtectedRoute element={<div>API keys</div>} />}
+          />
         </Routes>
       </MemoryRouter>,
       { preloadedState: authState({ token: "test-token" }) },
