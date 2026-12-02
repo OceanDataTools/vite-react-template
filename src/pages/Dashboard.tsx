@@ -18,6 +18,7 @@ import {
   previewConfigurationThunk,
 } from "../features/openrvdas/openrvdasThunks"
 import type { ConfigPreview } from "../features/openrvdas/openrvdasThunks"
+import { loggersOffMode, modeConfigFor } from "../features/openrvdas/modeConfig"
 import { ConfigFileBrowser } from "../components/ConfigFileBrowser"
 import { LogPanel } from "../components/LogPanel"
 import { LoggerDetailModal } from "../components/LoggerDetailModal"
@@ -66,6 +67,7 @@ export const Dashboard = (): JSX.Element => {
   } = useAppSelector((state: RootState) => state.openrvdas)
   const configFileChanged = cruise?.config_file_changed ?? false
   const activating = activatingCount > 0
+  const activeMode = modes.find(m => m.active) ?? null
   const isAuthenticated = useAppSelector(
     (state: RootState) => !!state.auth.token,
   )
@@ -317,34 +319,55 @@ export const Dashboard = (): JSX.Element => {
             <p className="text-sm opacity-50">No modes configured</p>
           ) : (
             <div className="flex flex-wrap gap-2">
-              {modes.map(mode => (
-                <button
-                  key={mode.id}
-                  className={`btn btn-sm ${
-                    mode.active
-                      ? "btn-primary"
-                      : "btn-ghost border border-base-300 hover:border-primary"
-                  }`}
-                  disabled={
-                    !isAuthenticated ||
-                    !backendConnected ||
-                    activating ||
-                    mode.active
-                  }
-                  onClick={() => {
-                    if (activating) return
-                    dispatch(optimisticallyActivateMode(mode.id))
-                    void dispatch(activateModeThunk(mode.id))
-                  }}
-                  title={!isAuthenticated ? "Log in to change mode" : undefined}
-                >
-                  {mode.active && <span>✓</span>}
-                  <span className="font-mono">{mode.id}</span>
-                  {mode.default && (
-                    <span className="badge badge-ghost badge-xs">default</span>
-                  )}
-                </button>
-              ))}
+              {modes.map(mode => {
+                // The active mode stays clickable while any logger has been
+                // switched off its mode config, so re-activating it puts
+                // them all back.
+                const offMode = mode.active
+                  ? loggersOffMode(loggers, mode).length
+                  : 0
+                return (
+                  <button
+                    key={mode.id}
+                    className={`btn btn-sm ${
+                      mode.active
+                        ? "btn-primary"
+                        : "btn-ghost border border-base-300 hover:border-primary"
+                    }`}
+                    disabled={
+                      !isAuthenticated ||
+                      !backendConnected ||
+                      activating ||
+                      (mode.active && offMode === 0)
+                    }
+                    onClick={() => {
+                      if (activating) return
+                      dispatch(optimisticallyActivateMode(mode.id))
+                      void dispatch(activateModeThunk(mode.id))
+                    }}
+                    title={
+                      !isAuthenticated
+                        ? "Log in to change mode"
+                        : offMode > 0
+                          ? `Reset ${String(offMode)} logger${offMode === 1 ? "" : "s"} to the ${mode.id} configs`
+                          : undefined
+                    }
+                  >
+                    {mode.active && <span>{offMode > 0 ? "↺" : "✓"}</span>}
+                    <span className="font-mono">{mode.id}</span>
+                    {mode.default && (
+                      <span className="badge badge-ghost badge-xs">
+                        default
+                      </span>
+                    )}
+                    {offMode > 0 && (
+                      <span className="badge badge-warning badge-xs">
+                        {offMode} changed
+                      </span>
+                    )}
+                  </button>
+                )
+              })}
             </div>
           )}
         </div>
@@ -415,6 +438,13 @@ export const Dashboard = (): JSX.Element => {
                       const statusLabel =
                         effectiveStatus ??
                         (logger.running ? "running" : "EXITED")
+                      const modeConfig = modeConfigFor(logger, activeMode)
+                      const isOffMode =
+                        modeConfig !== null &&
+                        logger.active_config !== modeConfig
+                      const offModeTitle = isOffMode
+                        ? `Not the ${activeMode?.id ?? ""} mode default (${modeConfig})`
+                        : undefined
                       return (
                         <tr key={logger.id} className="hover">
                           <td className="font-mono text-sm">
@@ -448,7 +478,10 @@ export const Dashboard = (): JSX.Element => {
                             <div className="flex items-center gap-2">
                               {isAuthenticated && logger.configs.length > 1 ? (
                                 <select
-                                  className="select select-xs select-bordered font-mono w-full max-w-xs"
+                                  className={`select select-xs select-bordered font-mono w-full max-w-xs ${
+                                    isOffMode ? "select-warning" : ""
+                                  }`}
+                                  title={offModeTitle}
                                   value={logger.active_config ?? ""}
                                   disabled={!backendConnected || activating}
                                   onChange={e => {
@@ -467,11 +500,19 @@ export const Dashboard = (): JSX.Element => {
                                   {logger.configs.map(configId => (
                                     <option key={configId} value={configId}>
                                       {configId}
+                                      {configId === modeConfig
+                                        ? " (mode default)"
+                                        : ""}
                                     </option>
                                   ))}
                                 </select>
                               ) : (
-                                <span className="font-mono text-sm">
+                                <span
+                                  className={`font-mono text-sm ${
+                                    isOffMode ? "text-warning" : ""
+                                  }`}
+                                  title={offModeTitle}
+                                >
                                   {logger.active_config ?? "—"}
                                 </span>
                               )}

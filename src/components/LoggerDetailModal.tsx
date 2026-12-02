@@ -7,6 +7,7 @@ import { faCopy, faCheck } from "@fortawesome/free-solid-svg-icons"
 import { dump as yamlDump } from "js-yaml"
 import { EntryRow } from "./LogPanel"
 import { useAuthFetch } from "../hooks/useAuthFetch"
+import { modeConfigFor } from "../features/openrvdas/modeConfig"
 
 const CDS_STATUS_BADGE: Record<string, string> = {
   RUNNING: "badge-success",
@@ -31,6 +32,7 @@ export function LoggerDetailModal({ loggerId, onClose }: Props): JSX.Element {
   })
 
   const loggers = useAppSelector((s: RootState) => s.openrvdas.loggers)
+  const modes = useAppSelector((s: RootState) => s.openrvdas.modes)
   const loggerStatuses = useAppSelector(
     (s: RootState) => s.openrvdas.loggerStatuses,
   )
@@ -115,6 +117,9 @@ export function LoggerDetailModal({ loggerId, onClose }: Props): JSX.Element {
   const cdsEntry = logger
     ? (loggerStatuses[logger.id] as (typeof loggerStatuses)[string] | undefined)
     : undefined
+  const activeMode = modes.find(m => m.active) ?? null
+  const modeConfig = logger ? modeConfigFor(logger, activeMode) : null
+  const isOffMode = modeConfig !== null && logger?.active_config !== modeConfig
   const statusIsFresh =
     logger?.active_config != null && cdsEntry?.config === logger.active_config
   const effectiveStatus = statusIsFresh ? cdsEntry.status : null
@@ -156,6 +161,29 @@ export function LoggerDetailModal({ loggerId, onClose }: Props): JSX.Element {
                 {statusLabel}
               </span>
             </div>
+
+            <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm mb-4 shrink-0">
+              <dt className="opacity-60">Active config</dt>
+              <dd className="font-mono flex items-center gap-2">
+                {logger.active_config ?? (
+                  <span className="opacity-40">none</span>
+                )}
+                {isOffMode && (
+                  <span className="badge badge-warning badge-xs">
+                    not mode default
+                  </span>
+                )}
+              </dd>
+              <dt className="opacity-60">
+                Mode default
+                {activeMode && (
+                  <span className="font-mono ml-1">({activeMode.id})</span>
+                )}
+              </dt>
+              <dd className="font-mono">
+                {modeConfig ?? <span className="opacity-40">none</span>}
+              </dd>
+            </dl>
 
             <h4 className="font-semibold text-sm mb-1 shrink-0">Recent logs</h4>
             <div

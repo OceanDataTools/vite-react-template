@@ -9,6 +9,7 @@ import {
   activateConfigThunk,
   loadConfigurationThunk,
 } from "./openrvdasThunks"
+import { modeConfigFor } from "./modeConfig"
 
 export type LoggerStatus = { status: string; config: string | null }
 export type LogEntry = {
@@ -102,10 +103,8 @@ export const openrvdasSlice = createSlice({
       // until the supervisor's "Called start_logger" message arrives so that
       // the server-side CDS timestamp is used as the boundary (no clock skew).
       state.loggers.forEach(logger => {
-        const newConfig = logger.configs.find(c =>
-          targetMode.configs.includes(c),
-        )
-        if (newConfig !== undefined) logger.active_config = newConfig
+        const newConfig = modeConfigFor(logger, targetMode)
+        if (newConfig !== null) logger.active_config = newConfig
       })
     },
     addLogEntries(state, action: PayloadAction<LogEntry[]>) {
