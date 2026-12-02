@@ -118,4 +118,77 @@ describe("useLoggerStateWS", () => {
     })
     expect(status()).toBe("disconnected")
   })
+
+  function renderHookWithStore(strict = false) {
+    const store = makeStore()
+    const wrapper = ({ children }: PropsWithChildren) => (
+      <Provider store={store}>{children}</Provider>
+    )
+    renderHook(
+      () => {
+        useLoggerStateWS()
+      },
+      { wrapper, reactStrictMode: strict },
+    )
+    return () => store.getState().openrvdas.wsStatus
+  }
+
+  it("ignores a late close from a socket it has replaced", () => {
+    vi.useFakeTimers()
+    try {
+      // StrictMode mounts, unmounts and remounts: the first socket is
+      // abandoned and a second one opened.
+      const status = renderHookWithStore(true)
+      expect(FakeWebSocket.instances).toHaveLength(2)
+      const [stale, live] = FakeWebSocket.instances
+
+      act(() => {
+        live.open()
+      })
+      expect(status()).toBe("connected")
+
+      // The abandoned socket's close event arrives late.
+      act(() => {
+        stale.onclose?.()
+        vi.advanceTimersByTime(60_000)
+      })
+      expect(status()).toBe("connected")
+      expect(FakeWebSocket.instances).toHaveLength(2)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it("reconnects at once on focus instead of waiting out the backoff", () => {
+    vi.useFakeTimers()
+    try {
+      const status = renderHookWithStore()
+      const [first] = FakeWebSocket.instances
+
+      act(() => {
+        first.close()
+      })
+      expect(status()).toBe("disconnected")
+      expect(FakeWebSocket.instances).toHaveLength(1)
+
+      act(() => {
+        window.dispatchEvent(new Event("focus"))
+      })
+      expect(FakeWebSocket.instances).toHaveLength(2)
+      act(() => {
+        FakeWebSocket.instances[1].open()
+      })
+      expect(status()).toBe("connected")
+
+      // The retry scheduled by the close was cancelled, and focusing a
+      // connected page doesn't open another socket.
+      act(() => {
+        vi.advanceTimersByTime(60_000)
+        window.dispatchEvent(new Event("focus"))
+      })
+      expect(FakeWebSocket.instances).toHaveLength(2)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
 })
