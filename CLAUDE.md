@@ -49,12 +49,16 @@ Always use the pre-typed hooks from `src/app/hooks.ts` — ESLint enforces this 
 
 ### Authentication
 
-`fetchWithAuth` in `src/utils/api.tsx` wraps all authenticated API calls. It automatically:
+**The access token lives only in Redux state (memory).** Never write it, or anything else auth-related, to `localStorage` or `sessionStorage`. A script injected into the page could read it from there. The refresh token is an HttpOnly cookie, which scripts can't read; the backend sets and rotates it.
 
-- Attaches the Bearer token from Redux state
-- Retries once on 401 using the refresh token (httpOnly cookie via `credentials: "include"`)
-
-On login, `loginThunk` fetches a token then dispatches `fetchUserProfileThunk` — auth state holds both token and user profile separately.
+- **Startup:** `App` dispatches `restoreSessionThunk`, which exchanges the refresh cookie for an access token, so reloads keep the user logged in.
+  - `auth.status` is `"restoring"` until that refresh answers, then `"ready"`.
+  - `RequireAuth` and `RequireUnAuth` render nothing while restoring, instead of redirecting.
+  - The thunk also removes the `"token"` key that versions before 2.0 left in `localStorage`.
+- **`fetchWithAuth`** in `src/utils/api.tsx` wraps all authenticated API calls. It attaches the Bearer token and, on a 401, refreshes once and retries; if that fails, it logs out.
+- **One refresh at a time:** always refresh through `refreshSession()` in `authThunks.ts`, never by dispatching `refreshTokenThunk` directly. It shares one in-flight request between all callers. The backend rotates the refresh token on every refresh and treats a repeated old token as theft, apart from a short grace period.
+- **Login:** `loginThunk` stores the access token; `App` then fetches the profile. Auth state holds the token and the user profile separately.
+- **Logout:** `logoutThunk` calls `POST /auth/logout` (cookie only, no access token) and always clears the local session, even if that call fails. It also tells other open tabs through a `BroadcastChannel` (`sessionSync.ts`), so they log out at once.
 
 ### Optional Auth Features
 

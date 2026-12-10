@@ -1,5 +1,5 @@
 import type { AppDispatch, RootState } from "../app/store"
-import { refreshTokenThunk, logoutThunk } from "../features/auth/authThunks"
+import { logoutThunk, refreshSession } from "../features/auth/authThunks"
 import { AppConfig } from "../config"
 
 export function apiUrl(path: string): string {
@@ -7,6 +7,13 @@ export function apiUrl(path: string): string {
   return `${base}/api/v1${path.startsWith("/") ? path : `/${path}`}`
 }
 
+/**
+ * fetch() with the in-memory access token.
+ *
+ * On a 401 it refreshes the access token once (sharing the refresh with any
+ * other request that got 401 at the same time) and retries; if that fails,
+ * the user is logged out.
+ */
 export async function fetchWithAuth(
   path: string,
   options: RequestInit = {},
@@ -16,20 +23,15 @@ export async function fetchWithAuth(
   const { dispatch, getState } = thunkAPI
   const url = apiUrl(path)
 
-  const getAuthHeaders = (token: string): Record<string, string> => ({
-    Authorization: `Bearer ${token}`,
-    ...(options.body ? { "Content-Type": "application/json" } : {}),
-  })
-
   const token = getState().auth.token
   if (!token) throw new Error("Missing access token")
 
-  // First attempt with current access token
   const response = await fetch(url, {
     ...options,
-    credentials: "include", // include httpOnly refresh cookie
+    credentials: "include",
     headers: {
-      ...getAuthHeaders(token),
+      Authorization: `Bearer ${token}`,
+      ...(options.body ? { "Content-Type": "application/json" } : {}),
       ...(typeof options.headers === "object" &&
       !(options.headers instanceof Headers)
         ? options.headers
@@ -44,39 +46,17 @@ export async function fetchWithAuth(
     throw new Error("Token refresh failed after retry. Logged out.")
   }
 
-  console.warn("Token expired... ", path)
+  // Another request may already have refreshed while this one was in flight:
+  // then just retry with the newer token instead of refreshing again.
+  const current = getState().auth.token
+  const refreshed =
+    (current !== null && current !== token) || (await refreshSession(dispatch))
 
-  // Attempt to refresh the token
-  const refreshResult = await dispatch(refreshTokenThunk())
-
-  if (refreshResult.meta.requestStatus !== "fulfilled") {
+  if (!refreshed || !getState().auth.token) {
     void dispatch(logoutThunk())
     throw new Error("Token refresh failed. Logged out.")
   }
 
-  const newToken = getState().auth.token
-
-  if (!newToken) {
-    void dispatch(logoutThunk())
-    throw new Error("New access token missing after refresh. Logged out.")
-  }
-
-  // Retry the original request **only once**
+  // Retry the original request only once.
   return fetchWithAuth(path, options, thunkAPI, true)
-
-  // if (!newToken) throw new Error("New access token missing after refresh");
-
-  // // Retry the original request with the new token
-  // response = await fetch(url, {
-  //   ...options,
-  //   credentials: "include",
-  //   headers: {
-  //     ...getAuthHeaders(newToken),
-  //     ...(typeof options.headers === "object" && !(options.headers instanceof Headers)
-  //       ? options.headers
-  //       : {}),
-  //   },
-  // });
-
-  // return response;
 }

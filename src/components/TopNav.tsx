@@ -87,7 +87,10 @@ export const TopNav = (): JSX.Element => {
               <div tabIndex={0} className="dropdown-content w-48">
                 <div className="px-4 py-2">
                   <p className="text-base-content font-semibold truncate">
-                    {user.full_name || user.username}
+                    {/* An empty name falls back to the username too, so not ?? */}
+                    {user.full_name !== null && user.full_name !== ""
+                      ? user.full_name
+                      : user.username}
                   </p>
                   <p className="text-base-content/50 truncate text-xs">
                     {user.email}

@@ -11,7 +11,12 @@ import {
   useLocation,
 } from "react-router-dom"
 import type { RootState } from "./app/store"
-import { fetchUserProfileThunk } from "./features/auth/authThunks"
+import { logout } from "./features/auth/authSlice"
+import {
+  fetchUserProfileThunk,
+  restoreSessionThunk,
+} from "./features/auth/authThunks"
+import { onLogoutElsewhere } from "./features/auth/sessionSync"
 import type { AuthFeature } from "./features/authFeatures/authFeaturesSlice"
 import { fetchAuthFeaturesThunk } from "./features/authFeatures/authFeaturesSlice"
 import MainLayout from "./components/MainLayout"
@@ -22,19 +27,24 @@ import { RegisterForm } from "./pages/RegisterForm"
 import { ResetPasswordForm } from "./pages/ResetPasswordForm"
 import { navRoutes } from "./routes"
 
+// Both guards render nothing until the startup session restore has answered,
+// so a reload doesn't bounce a logged-in user to /login (or a logged-out one
+// away from it) before the refresh cookie has been checked.
 export const RequireAuth = () => {
-  const { token } = useAppSelector((state: RootState) => state.auth)
+  const { token, status } = useAppSelector((state: RootState) => state.auth)
   const location = useLocation()
 
+  if (status === "restoring") return null
   if (!token) return <Navigate to="/login" state={{ from: location }} replace />
 
   return <Outlet />
 }
 
 export const RequireUnAuth = () => {
-  const { token } = useAppSelector((state: RootState) => state.auth)
+  const { token, status } = useAppSelector((state: RootState) => state.auth)
   const location = useLocation()
 
+  if (status === "restoring") return null
   if (token) return <Navigate to="/" state={{ from: location }} replace />
 
   return <Outlet />
@@ -84,6 +94,13 @@ export const App = () => {
   useEffect(() => {
     void dispatch(fetchAuthFeaturesThunk())
   }, [dispatch])
+
+  // Log back in from the HttpOnly refresh cookie, if there is a valid one.
+  useEffect(() => {
+    void dispatch(restoreSessionThunk())
+  }, [dispatch])
+
+  useEffect(() => onLogoutElsewhere(() => dispatch(logout())), [dispatch])
 
   useEffect(() => {
     if (token) void dispatch(fetchUserProfileThunk())

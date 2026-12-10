@@ -2,6 +2,7 @@ import { createSlice } from "@reduxjs/toolkit"
 import {
   loginThunk,
   refreshTokenThunk,
+  restoreSessionThunk,
   logoutThunk,
   fetchUserProfileThunk,
   updateUserProfileThunk,
@@ -9,20 +10,26 @@ import {
 } from "./authThunks"
 import type { User } from "./authThunks"
 
-type AuthState = {
+export type AuthState = {
   token: string | null
   user: User | null
   loading: boolean
   error: string | null
+  // "restoring" until the startup refresh (restoreSessionThunk) has answered;
+  // route guards wait instead of redirecting meanwhile.
+  status: "restoring" | "ready"
 }
 
-// Token is persisted in localStorage so sessions survive page refreshes. This trades
-// XSS exposure for UX convenience; acceptable given the app's deployment context.
-const initialState: AuthState = {
-  token: localStorage.getItem("token") ?? null,
+// The access token lives only in memory, never in localStorage or
+// sessionStorage, so a script injected into the page can't read a stored
+// copy. Sessions survive reloads through the HttpOnly refresh cookie: on
+// startup, restoreSessionThunk exchanges it for a new access token.
+export const initialState: AuthState = {
+  token: null,
   user: null,
   loading: false,
   error: null,
+  status: "restoring",
 }
 
 export const authSlice = createSlice({
@@ -55,6 +62,10 @@ export const authSlice = createSlice({
       .addCase(refreshTokenThunk.fulfilled, (state, action) => {
         state.token = action.payload.token
       })
+      .addCase(restoreSessionThunk.fulfilled, state => {
+        state.status = "ready"
+      })
+      // Logout clears the session here even if the server couldn't be reached.
       .addCase(logoutThunk.fulfilled, state => {
         state.token = null
         state.user = null
@@ -78,4 +89,4 @@ export const authSlice = createSlice({
   },
 })
 
-export const { clearAuthError } = authSlice.actions
+export const { clearAuthError, logout } = authSlice.actions
