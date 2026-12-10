@@ -13,6 +13,7 @@ const loggedIn = () =>
       user: null,
       loading: false,
       error: null,
+      status: "ready",
     },
   })
 

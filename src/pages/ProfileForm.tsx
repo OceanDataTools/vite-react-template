@@ -134,7 +134,7 @@ const ProfileForm = (): JSX.Element => {
       reset(
         {
           username: user.username,
-          full_name: user.full_name,
+          full_name: user.full_name ?? "",
           email: user.email,
         },
         {
@@ -157,7 +157,10 @@ const ProfileForm = (): JSX.Element => {
     let passwordUpdated = false
 
     // Only call if email or full_name changed
-    if (trimmedEmail !== user.email || trimmedFullName !== user.full_name) {
+    if (
+      trimmedEmail !== user.email ||
+      trimmedFullName !== (user.full_name ?? "")
+    ) {
       const profileResult = await dispatch(
         updateUserProfileThunk({
           email: trimmedEmail,

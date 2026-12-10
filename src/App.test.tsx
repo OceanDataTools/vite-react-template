@@ -13,7 +13,11 @@ import { renderWithProviders } from "./utils/test-utils"
 import type { RootState } from "./app/store"
 
 const authState = (
-  overrides: { token?: string | null; roles?: string[] } = {},
+  overrides: {
+    token?: string | null
+    roles?: string[]
+    status?: "restoring" | "ready"
+  } = {},
 ): Partial<RootState> => ({
   auth: {
     token: overrides.token ?? null,
@@ -27,6 +31,7 @@ const authState = (
       : null,
     loading: false,
     error: null,
+    status: overrides.status ?? "ready",
   },
 })
 
@@ -62,6 +67,36 @@ describe("RequireAuth", () => {
     )
 
     expect(screen.getByText("Protected content")).toBeInTheDocument()
+  })
+})
+
+describe("guards while the session is being restored", () => {
+  const renderAt = (path: string) =>
+    renderWithProviders(
+      <MemoryRouter initialEntries={[path]}>
+        <Routes>
+          <Route element={<RequireAuth />}>
+            <Route path="/protected" element={<div>Protected content</div>} />
+          </Route>
+          <Route element={<RequireUnAuth />}>
+            <Route path="/login" element={<div>Login page</div>} />
+          </Route>
+          <Route path="/" element={<div>Home page</div>} />
+        </Routes>
+      </MemoryRouter>,
+      { preloadedState: authState({ status: "restoring" }) },
+    )
+
+  test("RequireAuth renders nothing and doesn't redirect to /login", () => {
+    renderAt("/protected")
+    expect(screen.queryByText("Login page")).not.toBeInTheDocument()
+    expect(screen.queryByText("Protected content")).not.toBeInTheDocument()
+  })
+
+  test("RequireUnAuth renders nothing and doesn't redirect to /", () => {
+    renderAt("/login")
+    expect(screen.queryByText("Login page")).not.toBeInTheDocument()
+    expect(screen.queryByText("Home page")).not.toBeInTheDocument()
   })
 })
 
