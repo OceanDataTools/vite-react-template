@@ -30,6 +30,10 @@ export function ConfigFileBrowser({ selected, onSelect }: Props) {
   }
 
   useEffect(() => {
+    // Ignore this response once the path has changed or the component has
+    // unmounted: a slow answer for the previous folder must not replace the
+    // current listing, and state can't be set after unmount.
+    let stale = false
     authFetch(`/configuration/files?path=${encodeURIComponent(path)}`)
       .then(res =>
         res.ok
@@ -39,14 +43,17 @@ export function ConfigFileBrowser({ selected, onSelect }: Props) {
             }),
       )
       .then((data: { path: string; entries: FileEntry[] }) => {
-        setEntries(data.entries)
+        if (!stale) setEntries(data.entries)
       })
       .catch((e: unknown) => {
-        setError(e instanceof Error ? e.message : String(e))
+        if (!stale) setError(e instanceof Error ? e.message : String(e))
       })
       .finally(() => {
-        setLoading(false)
+        if (!stale) setLoading(false)
       })
+    return () => {
+      stale = true
+    }
   }, [path, authFetch])
 
   const segments = path ? path.split("/") : []
