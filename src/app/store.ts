@@ -3,11 +3,17 @@ import { combineSlices, configureStore } from "@reduxjs/toolkit"
 import { setupListeners } from "@reduxjs/toolkit/query"
 import { authSlice } from "../features/auth/authSlice"
 import { apikeySlice } from "../features/apikeys/apikeySlice"
+import { authFeaturesSlice } from "../features/authFeatures/authFeaturesSlice"
 import { openrvdasSlice } from "../features/openrvdas/openrvdasSlice"
 
 // `combineSlices` automatically combines the reducers using
 // their `reducerPath`s, therefore we no longer need to call `combineReducers`.
-const rootReducer = combineSlices(authSlice, apikeySlice, openrvdasSlice)
+const rootReducer = combineSlices(
+  authSlice,
+  apikeySlice,
+  authFeaturesSlice,
+  openrvdasSlice,
+)
 // Infer the `RootState` type from the root reducer
 export type RootState = ReturnType<typeof rootReducer>
 

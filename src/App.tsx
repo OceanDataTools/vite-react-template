@@ -11,7 +11,14 @@ import {
   useLocation,
 } from "react-router-dom"
 import type { RootState } from "./app/store"
-import { fetchUserProfileThunk } from "./features/auth/authThunks"
+import { logout } from "./features/auth/authSlice"
+import {
+  fetchUserProfileThunk,
+  restoreSessionThunk,
+} from "./features/auth/authThunks"
+import { onLogoutElsewhere } from "./features/auth/sessionSync"
+import type { AuthFeature } from "./features/authFeatures/authFeaturesSlice"
+import { fetchAuthFeaturesThunk } from "./features/authFeatures/authFeaturesSlice"
 import { useAppVersion } from "./hooks/useAppVersion"
 import { useLoggerStateWS } from "./hooks/useLoggerStateWS"
 import MainLayout from "./components/MainLayout"
