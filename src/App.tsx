@@ -12,6 +12,8 @@ import {
 } from "react-router-dom"
 import type { RootState } from "./app/store"
 import { fetchUserProfileThunk } from "./features/auth/authThunks"
+import type { AuthFeature } from "./features/authFeatures/authFeaturesSlice"
+import { fetchAuthFeaturesThunk } from "./features/authFeatures/authFeaturesSlice"
 import MainLayout from "./components/MainLayout"
 import { ForgotPasswordForm } from "./pages/ForgotPasswordForm"
 import { Home } from "./pages/Home"
@@ -34,6 +36,19 @@ export const RequireUnAuth = () => {
   const location = useLocation()
 
   if (token) return <Navigate to="/" state={{ from: location }} replace />
+
+  return <Outlet />
+}
+
+// Shows the page only if the backend has the feature turned on (see
+// GET /api/v1/auth/features). Waits while that's still loading, so a link
+// opened directly (e.g. a reset link from an email) isn't redirected away
+// before the answer arrives. Off, or the request failed: go to /login.
+export const RequireFeature = ({ feature }: { feature: AuthFeature }) => {
+  const features = useAppSelector((state: RootState) => state.authFeatures)
+
+  if (features.status === "idle" || features.status === "loading") return null
+  if (!features[feature]) return <Navigate to="/login" replace />
 
   return <Outlet />
 }
@@ -67,6 +82,10 @@ export const App = () => {
   }, [])
 
   useEffect(() => {
+    void dispatch(fetchAuthFeaturesThunk())
+  }, [dispatch])
+
+  useEffect(() => {
     if (token) void dispatch(fetchUserProfileThunk())
   }, [token, dispatch])
 
@@ -76,9 +95,13 @@ export const App = () => {
         <Route element={<MainLayout />}>
           <Route element={<RequireUnAuth />}>
             <Route path="/login" element={<LoginForm />} />
-            <Route path="/register" element={<RegisterForm />} />
-            <Route path="/reset-password" element={<ResetPasswordForm />} />
-            <Route path="/forgot-password" element={<ForgotPasswordForm />} />
+            <Route element={<RequireFeature feature="self_register" />}>
+              <Route path="/register" element={<RegisterForm />} />
+            </Route>
+            <Route element={<RequireFeature feature="password_reset" />}>
+              <Route path="/reset-password" element={<ResetPasswordForm />} />
+              <Route path="/forgot-password" element={<ForgotPasswordForm />} />
+            </Route>
             {navRoutes
               .filter(r => r.isPublic === true)
               .map(({ path, element: Component }) =>

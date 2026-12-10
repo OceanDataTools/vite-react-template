@@ -229,3 +229,25 @@ export const updateUserProfilePasswordThunk = createAsyncThunk<
     }
   },
 )
+
+// CHECK EMAIL AVAILABILITY - for the profile page. Uses fetchWithAuth: the
+// backend requires a login for this check unless self-registration is on.
+export const checkEmailAvailabilityThunk = createAsyncThunk<
+  { available: boolean },
+  string,
+  { dispatch: AppDispatch; state: RootState; rejectValue: string }
+>("auth/checkEmailAvailability", async (email, thunkAPI) => {
+  try {
+    const res = await fetchWithAuth(
+      `/users/available?email=${encodeURIComponent(email)}`,
+      {},
+      thunkAPI,
+    )
+    if (!res.ok) throw new Error("SERVER_ERROR")
+    return (await res.json()) as { available: boolean }
+  } catch (err) {
+    return thunkAPI.rejectWithValue(
+      err instanceof Error ? err.message : "SERVER_ERROR",
+    )
+  }
+})
