@@ -12,7 +12,6 @@ const BREAKPOINT_PX = {
 const EnvSchema = z.object({
   VITE_SERVER_API_BASE_URL: z.url().or(z.literal("")).default(""),
   VITE_DEFAULT_THEME: z.enum(["light", "dark"]).default("light"),
-  VITE_ALLOW_SELF_REGISTER: z.enum(["true", "false"]).default("true"),
   VITE_PROJECT: z.string().default("OpenRVDAS"),
   // Optional URL override; unset (or empty) falls back to the bundled logo.
   VITE_LOGO: z

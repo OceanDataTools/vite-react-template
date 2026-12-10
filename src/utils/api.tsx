@@ -10,9 +10,10 @@ export function apiUrl(path: string): string {
 /**
  * fetch() with the in-memory access token.
  *
- * On a 401 it refreshes the access token once (sharing the refresh with any
- * other request that got 401 at the same time) and retries; if that fails,
- * the user is logged out.
+ * Without a token (nobody logged in) the request goes out unauthenticated:
+ * OpenRVDAS's read-only endpoints are public. With one, a 401 refreshes the
+ * access token once (sharing the refresh with any other request that got 401
+ * at the same time) and retries; if that fails, the user is logged out.
  */
 export async function fetchWithAuth(
   path: string,
@@ -35,7 +36,7 @@ export async function fetchWithAuth(
 
   const token = getState().auth.token
 
-  // No token — make unauthenticated request (read-only endpoints are open)
+  // No token: make an unauthenticated request (read-only endpoints are open).
   if (!token) {
     return fetch(url, {
       ...options,
@@ -44,7 +45,6 @@ export async function fetchWithAuth(
     })
   }
 
-  // Authenticated request
   const response = await fetch(url, {
     ...options,
     credentials: "include",
