@@ -1,6 +1,13 @@
 import { screen } from "@testing-library/react"
 import { MemoryRouter, Route, Routes } from "react-router-dom"
-import { App, ProtectedRoute, RequireAuth, RequireUnAuth } from "./App"
+import {
+  App,
+  ProtectedRoute,
+  RequireAuth,
+  RequireFeature,
+  RequireUnAuth,
+} from "./App"
+import type { AuthFeaturesState } from "./features/authFeatures/authFeaturesSlice"
 import { AppConfig } from "./config"
 import { renderWithProviders } from "./utils/test-utils"
 import type { RootState } from "./app/store"
@@ -153,6 +160,62 @@ describe("ProtectedRoute", () => {
     )
 
     expect(screen.getByText("API keys")).toBeInTheDocument()
+  })
+})
+
+describe("RequireFeature", () => {
+  const renderAt = (path: string, authFeatures: AuthFeaturesState) =>
+    renderWithProviders(
+      <MemoryRouter initialEntries={[path]}>
+        <Routes>
+          <Route element={<RequireFeature feature="self_register" />}>
+            <Route path="/register" element={<div>Register page</div>} />
+          </Route>
+          <Route element={<RequireFeature feature="password_reset" />}>
+            <Route path="/reset-password" element={<div>Reset page</div>} />
+          </Route>
+          <Route path="/login" element={<div>Login page</div>} />
+        </Routes>
+      </MemoryRouter>,
+      { preloadedState: { authFeatures } },
+    )
+
+  test("renders nothing, and doesn't redirect, while features are loading", () => {
+    renderAt("/reset-password?token=abc", {
+      self_register: false,
+      password_reset: false,
+      status: "loading",
+    })
+    expect(screen.queryByText("Reset page")).not.toBeInTheDocument()
+    expect(screen.queryByText("Login page")).not.toBeInTheDocument()
+  })
+
+  test("renders the page when its feature is on", () => {
+    renderAt("/reset-password?token=abc", {
+      self_register: false,
+      password_reset: true,
+      status: "loaded",
+    })
+    expect(screen.getByText("Reset page")).toBeInTheDocument()
+  })
+
+  test("redirects to /login when its feature is off", () => {
+    renderAt("/register", {
+      self_register: false,
+      password_reset: true,
+      status: "loaded",
+    })
+    expect(screen.getByText("Login page")).toBeInTheDocument()
+    expect(screen.queryByText("Register page")).not.toBeInTheDocument()
+  })
+
+  test("redirects to /login when the features request failed", () => {
+    renderAt("/reset-password", {
+      self_register: false,
+      password_reset: false,
+      status: "failed",
+    })
+    expect(screen.getByText("Login page")).toBeInTheDocument()
   })
 })
 

@@ -47,6 +47,17 @@ Always use the pre-typed hooks from `src/app/hooks.ts` — ESLint enforces this 
 
 On login, `loginThunk` fetches a token then dispatches `fetchUserProfileThunk` — auth state holds both token and user profile separately.
 
+### Optional Auth Features
+
+Self-registration and password reset are turned on and off in the **backend** (`ALLOW_SELF_REGISTER`, `ALLOW_PASSWORD_RESET` plus an email transport), which doesn't register routes for features that are off. On startup `App` dispatches `fetchAuthFeaturesThunk`, which reads the public `GET /api/v1/auth/features` into the `authFeatures` slice. Then:
+
+- `LoginForm` shows the Register / Forgot Password links only for features that are on.
+- The `/register`, `/forgot-password` and `/reset-password` routes are wrapped in `RequireFeature`. It renders nothing while the features are loading, so a reset link opened from an email isn't redirected away early. When the feature is off, or the request failed, it redirects to `/login`.
+
+Everything stays hidden unless the backend explicitly reports it as on. There is no frontend env var for these features; don't add one.
+
+`GET /users/available` requires a login unless self-registration is on, so logged-in callers (the profile page) use `checkEmailAvailabilityThunk`, which goes through `fetchWithAuth`.
+
 ### Routing & Protection
 
 Routes are defined in `src/routes.ts` with metadata (label, `isPublic`, `required_roles`). `App.tsx` uses three guard components:
@@ -78,11 +89,10 @@ Custom theme colors are defined in `src/App.css` using OKLCH. Use DaisyUI utilit
 
 Defined in `.env` and validated in `src/config.ts`:
 
-| Variable                   | Default            | Purpose                |
-| -------------------------- | ------------------ | ---------------------- |
-| `VITE_SERVER_API_BASE_URL` | `""` (same origin) | Backend API base URL   |
-| `VITE_DEFAULT_THEME`       | `light`            | UI theme               |
-| `VITE_ALLOW_SELF_REGISTER` | `true`             | Show registration link |
+| Variable                   | Default            | Purpose              |
+| -------------------------- | ------------------ | -------------------- |
+| `VITE_SERVER_API_BASE_URL` | `""` (same origin) | Backend API base URL |
+| `VITE_DEFAULT_THEME`       | `light`            | UI theme             |
 
 ## Pre-commit Hook
 

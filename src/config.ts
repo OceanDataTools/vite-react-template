@@ -13,7 +13,6 @@ const BREAKPOINT_PX = {
 const EnvSchema = z.object({
   VITE_SERVER_API_BASE_URL: z.url().or(z.literal("")).default(""),
   VITE_DEFAULT_THEME: z.enum(["light", "dark"]).default("light"),
-  VITE_ALLOW_SELF_REGISTER: z.enum(["true", "false"]).default("true"),
   VITE_PROJECT: z.string().default("Project"),
   // Optional URL override; unset (or empty) falls back to the bundled logo.
   VITE_LOGO: z
@@ -31,7 +30,6 @@ const parsed = EnvSchema.parse(import.meta.env)
 export const AppConfig = {
   apiBaseUrl: parsed.VITE_SERVER_API_BASE_URL,
   defaultTheme: parsed.VITE_DEFAULT_THEME,
-  allowSelfRegister: parsed.VITE_ALLOW_SELF_REGISTER === "true",
   project: parsed.VITE_PROJECT,
   logo: parsed.VITE_LOGO ?? defaultLogo,
   version: parsed.VITE_VERSION,
