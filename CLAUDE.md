@@ -23,12 +23,21 @@ npx vitest run src/path/to/file.test.tsx
 
 ## Tech Stack
 
-- **React 19** + **TypeScript 5** built with **Vite 7**
+- **React 19** + **TypeScript 6** built with **Vite 8**
 - **Redux Toolkit** for state management
 - **React Router DOM 7** for routing
 - **React Hook Form** + **Zod** for forms and validation
 - **Tailwind CSS 4** + **DaisyUI 5** for styling
 - **Vitest** + **Testing Library** for tests
+
+**Requirements:** Node ≥ 22.22.1 (`engines` in `package.json`; `.nvmrc`, CI and the Dockerfile use Node 22). Keep `@types/node` on the same major as that Node.
+
+**Updates on hold** (Dependabot ignores these majors, see `.github/dependabot.yml`):
+
+- **ESLint 10:** waits on `eslint-plugin-react`, which still declares `eslint ^9.7`.
+- **TypeScript 7:** waits on `typescript-eslint`, which supports TypeScript `<6.1`.
+
+Remove each ignore once the plugin supports the new major.
 
 ## Architecture
 
