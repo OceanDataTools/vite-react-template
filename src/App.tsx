@@ -11,7 +11,14 @@ import {
   useLocation,
 } from "react-router-dom"
 import type { RootState } from "./app/store"
-import { fetchUserProfileThunk } from "./features/auth/authThunks"
+import { logout } from "./features/auth/authSlice"
+import {
+  fetchUserProfileThunk,
+  restoreSessionThunk,
+} from "./features/auth/authThunks"
+import { onLogoutElsewhere } from "./features/auth/sessionSync"
+import type { AuthFeature } from "./features/authFeatures/authFeaturesSlice"
+import { fetchAuthFeaturesThunk } from "./features/authFeatures/authFeaturesSlice"
 import MainLayout from "./components/MainLayout"
 import { ForgotPasswordForm } from "./pages/ForgotPasswordForm"
 import { Home } from "./pages/Home"
@@ -20,20 +27,38 @@ import { RegisterForm } from "./pages/RegisterForm"
 import { ResetPasswordForm } from "./pages/ResetPasswordForm"
 import { navRoutes } from "./routes"
 
+// Both guards render nothing until the startup session restore has answered,
+// so a reload doesn't bounce a logged-in user to /login (or a logged-out one
+// away from it) before the refresh cookie has been checked.
 export const RequireAuth = () => {
-  const { token } = useAppSelector((state: RootState) => state.auth)
+  const { token, status } = useAppSelector((state: RootState) => state.auth)
   const location = useLocation()
 
+  if (status === "restoring") return null
   if (!token) return <Navigate to="/login" state={{ from: location }} replace />
 
   return <Outlet />
 }
 
 export const RequireUnAuth = () => {
-  const { token } = useAppSelector((state: RootState) => state.auth)
+  const { token, status } = useAppSelector((state: RootState) => state.auth)
   const location = useLocation()
 
+  if (status === "restoring") return null
   if (token) return <Navigate to="/" state={{ from: location }} replace />
+
+  return <Outlet />
+}
+
+// Shows the page only if the backend has the feature turned on (see
+// GET /api/v1/auth/features). Waits while that's still loading, so a link
+// opened directly (e.g. a reset link from an email) isn't redirected away
+// before the answer arrives. Off, or the request failed: go to /login.
+export const RequireFeature = ({ feature }: { feature: AuthFeature }) => {
+  const features = useAppSelector((state: RootState) => state.authFeatures)
+
+  if (features.status === "idle" || features.status === "loading") return null
+  if (!features[feature]) return <Navigate to="/login" replace />
 
   return <Outlet />
 }
@@ -67,6 +92,17 @@ export const App = () => {
   }, [])
 
   useEffect(() => {
+    void dispatch(fetchAuthFeaturesThunk())
+  }, [dispatch])
+
+  // Log back in from the HttpOnly refresh cookie, if there is a valid one.
+  useEffect(() => {
+    void dispatch(restoreSessionThunk())
+  }, [dispatch])
+
+  useEffect(() => onLogoutElsewhere(() => dispatch(logout())), [dispatch])
+
+  useEffect(() => {
     if (token) void dispatch(fetchUserProfileThunk())
   }, [token, dispatch])
 
@@ -76,9 +112,13 @@ export const App = () => {
         <Route element={<MainLayout />}>
           <Route element={<RequireUnAuth />}>
             <Route path="/login" element={<LoginForm />} />
-            <Route path="/register" element={<RegisterForm />} />
-            <Route path="/reset-password" element={<ResetPasswordForm />} />
-            <Route path="/forgot-password" element={<ForgotPasswordForm />} />
+            <Route element={<RequireFeature feature="self_register" />}>
+              <Route path="/register" element={<RegisterForm />} />
+            </Route>
+            <Route element={<RequireFeature feature="password_reset" />}>
+              <Route path="/reset-password" element={<ResetPasswordForm />} />
+              <Route path="/forgot-password" element={<ForgotPasswordForm />} />
+            </Route>
             {navRoutes
               .filter(r => r.isPublic === true)
               .map(({ path, element: Component }) =>

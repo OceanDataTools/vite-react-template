@@ -3,7 +3,6 @@ import type React from "react"
 import { useState } from "react"
 import { useNavigate, Link } from "react-router-dom"
 import { useAppDispatch, useAppSelector } from "../app/hooks"
-import { AppConfig } from "../config"
 import { loginThunk } from "../features/auth/authThunks"
 
 export const LoginForm = (): JSX.Element => {
@@ -13,6 +12,8 @@ export const LoginForm = (): JSX.Element => {
   const dispatch = useAppDispatch()
   const navigate = useNavigate()
   const { loading } = useAppSelector(state => state.auth)
+  // Links appear only once the backend confirms the feature is on.
+  const features = useAppSelector(state => state.authFeatures)
 
   const handleSubmit = async (e: React.SyntheticEvent<HTMLFormElement>) => {
     e.preventDefault()
@@ -64,19 +65,23 @@ export const LoginForm = (): JSX.Element => {
             >
               {loading ? "Logging in..." : "Login"}
             </button>
-            <div className="flex flex-col items-center gap-1 mt-4">
-              {AppConfig.allowSelfRegister && (
-                <Link to="/register" className="text-sm hover:text-primary">
-                  Register
-                </Link>
-              )}
-              <Link
-                to="/forgot-password"
-                className="text-sm hover:text-primary"
-              >
-                Forgot Password
-              </Link>
-            </div>
+            {(features.self_register || features.password_reset) && (
+              <div className="flex flex-col items-center gap-1 mt-4">
+                {features.self_register && (
+                  <Link to="/register" className="text-sm hover:text-primary">
+                    Register
+                  </Link>
+                )}
+                {features.password_reset && (
+                  <Link
+                    to="/forgot-password"
+                    className="text-sm hover:text-primary"
+                  >
+                    Forgot Password
+                  </Link>
+                )}
+              </div>
+            )}
           </form>
         </div>
       </div>

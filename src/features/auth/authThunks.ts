@@ -1,11 +1,12 @@
 import { createAsyncThunk } from "@reduxjs/toolkit"
 import { apiUrl, fetchWithAuth } from "../../utils/api"
 import type { RootState, AppDispatch } from "../../app/store"
+import { announceLogout } from "./sessionSync"
 
 export type User = {
   id?: string
   username: string
-  full_name: string
+  full_name: string | null
   email: string
   roles?: string[]
 }
@@ -60,39 +61,33 @@ export const loginThunk = createAsyncThunk<
   { token: string },
   { username: string; password: string },
   { dispatch: AppDispatch; rejectValue: string }
->(
-  "auth/login",
-  async ({ username, password }, { dispatch, rejectWithValue }) => {
-    try {
-      const formData = new URLSearchParams()
-      formData.append("username", username)
-      formData.append("password", password)
+>("auth/login", async ({ username, password }, { rejectWithValue }) => {
+  try {
+    const formData = new URLSearchParams()
+    formData.append("username", username)
+    formData.append("password", password)
 
-      const res = await fetch(apiUrl("/auth/token"), {
-        method: "POST",
-        headers: { "Content-Type": "application/x-www-form-urlencoded" },
-        body: formData.toString(),
-        credentials: "include",
-      })
+    const res = await fetch(apiUrl("/auth/token"), {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: formData.toString(),
+      credentials: "include",
+    })
 
-      if (!res.ok) throw new Error("Invalid credentials")
+    if (!res.ok) throw new Error("Invalid credentials")
 
-      const data = await res.json()
-      localStorage.setItem("token", data.access_token)
+    const data = (await res.json()) as { access_token: string }
 
-      // Dispatch after getting token
-      await dispatch(fetchUserProfileThunk())
+    // The profile is fetched by App once the token is in the store.
+    return { token: data.access_token }
+  } catch (err) {
+    return rejectWithValue(err instanceof Error ? err.message : "Login failed")
+  }
+})
 
-      return { token: data.access_token }
-    } catch (err) {
-      return rejectWithValue(
-        err instanceof Error ? err.message : "Login failed",
-      )
-    }
-  },
-)
-
-// REFRESH TOKEN - no token passed in, relies on httpOnly cookie + fetchWithAuth pattern
+// REFRESH TOKEN - no token passed in; the browser sends the HttpOnly refresh
+// cookie. Each refresh replaces that cookie (the backend rotates it), so
+// dispatch it through refreshSession(), which never runs two at once.
 
 export const refreshTokenThunk = createAsyncThunk<
   { token: string },
@@ -107,8 +102,7 @@ export const refreshTokenThunk = createAsyncThunk<
 
     if (!res.ok) throw new Error("Refresh failed")
 
-    const data = await res.json()
-    localStorage.setItem("token", data.access_token)
+    const data = (await res.json()) as { access_token: string }
 
     return { token: data.access_token }
   } catch (err) {
@@ -118,29 +112,59 @@ export const refreshTokenThunk = createAsyncThunk<
   }
 })
 
-// LOGOUT - no token refresh needed, just call endpoint
+let refreshInFlight: Promise<boolean> | null = null
+
+/**
+ * Refresh the access token, sharing one request between all callers.
+ *
+ * Several requests can get 401 at the same moment. Sending a refresh for each
+ * would present the same refresh token several times, which the backend
+ * treats as possible theft once its grace period has passed. Resolves true
+ * when a new access token is in the store.
+ */
+export function refreshSession(dispatch: AppDispatch): Promise<boolean> {
+  refreshInFlight ??= dispatch(refreshTokenThunk())
+    .then(result => result.meta.requestStatus === "fulfilled")
+    .finally(() => {
+      refreshInFlight = null
+    })
+  return refreshInFlight
+}
+
+// RESTORE SESSION - on startup, turn the refresh cookie (if any) back into an
+// access token. Always fulfils; auth.status becomes "ready" either way.
+
+export const restoreSessionThunk = createAsyncThunk<
+  boolean,
+  undefined,
+  { dispatch: AppDispatch }
+>("auth/restoreSession", async (_, { dispatch }) => {
+  // Versions before 2.0 kept the access token in localStorage.
+  try {
+    localStorage.removeItem("token")
+  } catch {
+    // Storage can be unavailable (e.g. blocked by browser settings).
+  }
+  return refreshSession(dispatch)
+})
+
+// LOGOUT - revokes the refresh cookie on the server. Needs no access token,
+// and clears the session here (and in other tabs) even if the request fails.
 
 export const logoutThunk = createAsyncThunk<
   undefined,
-  undefined,
-  { dispatch: AppDispatch; state: RootState; rejectValue: string }
->("auth/logout", async (_, thunkAPI) => {
+  { broadcast?: boolean } | undefined
+>("auth/logout", async (options = {}) => {
   try {
-    await fetchWithAuth(
-      "/auth/logout",
-      {
-        method: "POST",
-        body: "{}",
-      },
-      thunkAPI,
-    )
-
-    localStorage.removeItem("token")
-  } catch (err) {
-    return thunkAPI.rejectWithValue(
-      err instanceof Error ? err.message : "Logout failed",
-    )
+    await fetch(apiUrl("/auth/logout"), {
+      method: "POST",
+      credentials: "include",
+    })
+  } catch {
+    // Offline or server down: still log out locally.
   }
+  if (options.broadcast !== false) announceLogout()
+  return undefined
 })
 
 // FETCH USER PROFILE - uses fetchWithAuth so token refresh auto-handled
@@ -229,3 +253,25 @@ export const updateUserProfilePasswordThunk = createAsyncThunk<
     }
   },
 )
+
+// CHECK EMAIL AVAILABILITY - for the profile page. Uses fetchWithAuth: the
+// backend requires a login for this check unless self-registration is on.
+export const checkEmailAvailabilityThunk = createAsyncThunk<
+  { available: boolean },
+  string,
+  { dispatch: AppDispatch; state: RootState; rejectValue: string }
+>("auth/checkEmailAvailability", async (email, thunkAPI) => {
+  try {
+    const res = await fetchWithAuth(
+      `/users/available?email=${encodeURIComponent(email)}`,
+      {},
+      thunkAPI,
+    )
+    if (!res.ok) throw new Error("SERVER_ERROR")
+    return (await res.json()) as { available: boolean }
+  } catch (err) {
+    return thunkAPI.rejectWithValue(
+      err instanceof Error ? err.message : "SERVER_ERROR",
+    )
+  }
+})

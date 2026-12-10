@@ -25,7 +25,9 @@ jobs:
       - name: Set up Node
         uses: actions/setup-node@v4
         with:
-          node-version: "22"
+          # Same major as .nvmrc and the Dockerfile; package.json engines
+          # needs >=22.22.1, which the latest 22.x satisfies.
+          node-version-file: .nvmrc
           cache: npm
 
       - name: Install dependencies

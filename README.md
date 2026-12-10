@@ -33,7 +33,6 @@ Defined in `.env` and validated at startup via Zod in `src/config.ts`:
 | -------------------------- | ---------------------- | -------------------------------------------------------------------------------- |
 | `VITE_SERVER_API_BASE_URL` | `""` (same origin)     | Backend API base URL                                                             |
 | `VITE_DEFAULT_THEME`       | `light`                | UI theme (`light` or `dark`)                                                     |
-| `VITE_ALLOW_SELF_REGISTER` | `true`                 | Show registration link on login page                                             |
 | `VITE_PROJECT`             | `Project`              | Project name shown in header                                                     |
 | `VITE_LOGO`                | bundled `nautilus.svg` | URL of logo shown in header (e.g. `/my-logo.svg` for a file in `public/`)        |
 | `VITE_VERSION`             | from `package.json`    | Version string shown in header                                                   |

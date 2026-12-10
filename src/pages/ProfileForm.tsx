@@ -6,28 +6,29 @@ import { z } from "zod"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useAppSelector, useAppDispatch } from "../app/hooks"
 import type { RootState } from "../app/store"
-import { apiUrl } from "../utils/api"
 import { debounce } from "../utils/debounce"
 import {
+  checkEmailAvailabilityThunk,
   updateUserProfileThunk,
   updateUserProfilePasswordThunk,
 } from "../features/auth/authThunks"
 import { useToast } from "../hooks/useToast"
 import Toast from "../components/Toast"
 
-const checkEmailAvailability = debounce(
-  async (email: string): Promise<{ available: boolean }> => {
-    const res = await fetch(
-      apiUrl(`/users/available?email=${encodeURIComponent(email)}`),
-    )
-    if (!res.ok) throw new Error("SERVER_ERROR")
-    return res.json() as Promise<{ available: boolean }>
-  },
-  400,
-)
-
 const ProfileForm = (): JSX.Element => {
   const dispatch = useAppDispatch()
+
+  // Logged-in check, so it sends the token (the backend requires a login for
+  // it unless self-registration is on). Debounced once per mounted form.
+  const checkEmailAvailability = useMemo(
+    () =>
+      debounce(
+        (email: string): Promise<{ available: boolean }> =>
+          dispatch(checkEmailAvailabilityThunk(email)).unwrap(),
+        400,
+      ),
+    [dispatch],
+  )
   const user = useAppSelector((state: RootState) => state.auth.user)
   const loading = useAppSelector((state: RootState) => state.auth.loading)
   const { toast, setToast } = useToast()
@@ -133,7 +134,7 @@ const ProfileForm = (): JSX.Element => {
       reset(
         {
           username: user.username,
-          full_name: user.full_name,
+          full_name: user.full_name ?? "",
           email: user.email,
         },
         {
@@ -156,7 +157,10 @@ const ProfileForm = (): JSX.Element => {
     let passwordUpdated = false
 
     // Only call if email or full_name changed
-    if (trimmedEmail !== user.email || trimmedFullName !== user.full_name) {
+    if (
+      trimmedEmail !== user.email ||
+      trimmedFullName !== (user.full_name ?? "")
+    ) {
       const profileResult = await dispatch(
         updateUserProfileThunk({
           email: trimmedEmail,
