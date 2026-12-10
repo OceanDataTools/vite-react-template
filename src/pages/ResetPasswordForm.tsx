@@ -17,7 +17,7 @@ const resetPasswordSchema = z
     data =>
       data.confirm_password && data.new_password === data.confirm_password,
     {
-      message: "Passwords do not match",
+      error: "Passwords do not match",
       path: ["confirm_password"],
     },
   )
