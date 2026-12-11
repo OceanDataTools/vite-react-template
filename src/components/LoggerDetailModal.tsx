@@ -8,6 +8,7 @@ import { dump as yamlDump } from "js-yaml"
 import { EntryRow } from "./LogPanel"
 import { useAuthFetch } from "../hooks/useAuthFetch"
 import { modeConfigFor } from "../features/openrvdas/modeConfig"
+import { activityOf, DataActivity, formatAge } from "./DataActivity"
 
 const CDS_STATUS_BADGE: Record<string, string> = {
   RUNNING: "badge-success",
@@ -123,6 +124,7 @@ export function LoggerDetailModal({ loggerId, onClose }: Props): JSX.Element {
   const statusIsFresh =
     logger?.active_config != null && cdsEntry?.config === logger.active_config
   const effectiveStatus = statusIsFresh ? cdsEntry.status : null
+  const activity = activityOf(cdsEntry, statusIsFresh)
   const badgeClass = effectiveStatus
     ? (CDS_STATUS_BADGE[effectiveStatus] ?? "badge-ghost")
     : logger?.running
@@ -183,6 +185,31 @@ export function LoggerDetailModal({ loggerId, onClose }: Props): JSX.Element {
               <dd className="font-mono">
                 {modeConfig ?? <span className="opacity-40">none</span>}
               </dd>
+              {activity && (
+                <>
+                  <dt className="opacity-60">Data</dt>
+                  <dd className="flex items-center gap-2">
+                    <DataActivity
+                      entry={cdsEntry}
+                      fresh={statusIsFresh}
+                      deadmanSeconds={logger.deadman_seconds}
+                    />
+                    <span className="font-mono">
+                      {activity.records.toLocaleString()} records
+                      {activity.secondsSinceData != null &&
+                        `, last ${formatAge(activity.secondsSinceData)} ago`}
+                    </span>
+                  </dd>
+                </>
+              )}
+              {logger.deadman_seconds != null && (
+                <>
+                  <dt className="opacity-60">Deadman</dt>
+                  <dd className="font-mono">
+                    {formatAge(logger.deadman_seconds)}
+                  </dd>
+                </>
+              )}
             </dl>
 
             <h4 className="font-semibold text-sm mb-1 shrink-0">Recent logs</h4>

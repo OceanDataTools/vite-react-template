@@ -20,6 +20,7 @@ import {
 import type { ConfigPreview } from "../features/openrvdas/openrvdasThunks"
 import { loggersOffMode, modeConfigFor } from "../features/openrvdas/modeConfig"
 import { ConfigFileBrowser } from "../components/ConfigFileBrowser"
+import { DataActivity } from "../components/DataActivity"
 import { LogPanel } from "../components/LogPanel"
 import { LoggerDetailModal } from "../components/LoggerDetailModal"
 import { dump as yamlDump } from "js-yaml"
@@ -472,6 +473,11 @@ export const Dashboard = (): JSX.Element => {
                                 )
                               })()}
                               {logger.id}
+                              <DataActivity
+                                entry={cdsEntry}
+                                fresh={statusIsFresh}
+                                deadmanSeconds={logger.deadman_seconds}
+                              />
                             </div>
                           </td>
                           <td>
