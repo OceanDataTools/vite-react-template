@@ -11,6 +11,7 @@ import {
   faArrowUpRightFromSquare,
   faTriangleExclamation,
 } from "@fortawesome/free-solid-svg-icons"
+import { DataActivity } from "./DataActivity"
 import { LoggerDetailModal } from "./LoggerDetailModal"
 
 const CDS_STATUS_BADGE: Record<string, string> = {
@@ -110,6 +111,7 @@ export function LoggerStatusPanel({
                   const nameFontSize = `${(0.65 + t * 0.55).toFixed(2)}rem`
                   const configFontSize = `${(0.55 + t * 0.35).toFixed(2)}rem`
                   const iconFontSize = `${(0.6 + t * 0.5).toFixed(2)}rem`
+                  const dotSize = `${(0.4 + t * 0.3).toFixed(2)}rem`
                   const badgeSizeClass =
                     tileRem < 10
                       ? "badge-xs"
@@ -161,6 +163,13 @@ export function LoggerStatusPanel({
                           >
                             {logger.id}
                           </span>
+                          <DataActivity
+                            entry={cdsEntry}
+                            fresh={statusIsFresh}
+                            deadmanSeconds={logger.deadman_seconds}
+                            dotSize={dotSize}
+                            badgeSizeClass={badgeSizeClass}
+                          />
                           <span
                             className={`badge ${badgeSizeClass} ${badgeClass} shrink-0 ml-auto`}
                           >

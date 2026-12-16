@@ -22,6 +22,9 @@ export type Logger = {
   configs: string[]
   active_config: string | null
   running: boolean
+  // Seconds without data before the logger counts as stale; null or missing
+  // if it has no threshold of its own (OpenRVDAS #765).
+  deadman_seconds?: number | null
 }
 
 export const fetchCruiseThunk = createAsyncThunk<

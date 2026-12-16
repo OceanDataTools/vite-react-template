@@ -11,7 +11,27 @@ import {
 } from "./openrvdasThunks"
 import { modeConfigFor } from "./modeConfig"
 
-export type LoggerStatus = { status: string; config: string | null }
+// One reader's activity, from logger_manager (OpenRVDAS #765).
+export type ReaderActivity = {
+  records: number
+  seconds_since_data: number | null
+  eof: boolean
+}
+
+// "OK" | "STALE" | "NO_DATA" when the logger has a deadman threshold.
+export type DataStatus = "OK" | "STALE" | "NO_DATA"
+
+// A logger's entry in the logger_status message. The data activity fields
+// (OpenRVDAS #765) are null when the logger isn't RUNNING, and missing when
+// the backend predates them.
+export type LoggerStatus = {
+  status: string
+  config: string | null
+  records?: number | null
+  seconds_since_data?: number | null
+  data_status?: DataStatus | null
+  readers?: ReaderActivity[] | null
+}
 export type LogEntry = {
   source: string
   timestamp: number
