@@ -11,13 +11,6 @@ import {
 } from "./openrvdasThunks"
 import { modeConfigFor } from "./modeConfig"
 
-// One reader's activity, from logger_manager (OpenRVDAS #765).
-export type ReaderActivity = {
-  records: number
-  seconds_since_data: number | null
-  eof: boolean
-}
-
 // "OK" | "STALE" | "NO_DATA" when the logger has a deadman threshold.
 export type DataStatus = "OK" | "STALE" | "NO_DATA"
 
@@ -30,7 +23,6 @@ export type LoggerStatus = {
   records?: number | null
   seconds_since_data?: number | null
   data_status?: DataStatus | null
-  readers?: ReaderActivity[] | null
 }
 export type LogEntry = {
   source: string

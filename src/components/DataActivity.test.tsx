@@ -5,7 +5,6 @@ import {
   activityOf,
   DataActivity,
   formatAge,
-  isResuming,
   problemTitle,
 } from "./DataActivity"
 
@@ -15,7 +14,6 @@ const running = (fields: Partial<LoggerStatus> = {}): LoggerStatus => ({
   records: 12,
   seconds_since_data: 0.4,
   data_status: "OK",
-  readers: [{ records: 12, seconds_since_data: 0.4, eof: false }],
   ...fields,
 })
 
@@ -59,7 +57,6 @@ describe("activityOf", () => {
       records: null,
       seconds_since_data: null,
       data_status: null,
-      readers: null,
     }
     expect(activityOf(exited, true)).toBeNull()
     expect(activityOf(undefined, true)).toBeNull()
@@ -94,64 +91,6 @@ describe("problemTitle", () => {
     expect(problemTitle(noData, 30)).toBe(
       "No data since the logger started (threshold 30s)",
     )
-  })
-})
-
-describe("isResuming", () => {
-  const activity = (fields: Partial<LoggerStatus>) => {
-    const result = activityOf(running(fields), true)
-    if (!result) throw new Error("no activity")
-    return result
-  }
-
-  it("is true for a problem logger whose last record is within its threshold", () => {
-    expect(
-      isResuming(activity({ data_status: "STALE", seconds_since_data: 3 }), 10),
-    ).toBe(true)
-    expect(
-      isResuming(
-        activity({ data_status: "NO_DATA", seconds_since_data: 0.2 }),
-        10,
-      ),
-    ).toBe(true)
-  })
-
-  it("is false once the data is older than STALE allows", () => {
-    expect(
-      isResuming(
-        activity({ data_status: "STALE", seconds_since_data: 42 }),
-        10,
-      ),
-    ).toBe(false)
-  })
-
-  it("without a threshold, is true only for data younger than any STALE", () => {
-    expect(
-      isResuming(
-        activity({ data_status: "STALE", seconds_since_data: 0.4 }),
-        null,
-      ),
-    ).toBe(true)
-    expect(
-      isResuming(
-        activity({ data_status: "STALE", seconds_since_data: 3 }),
-        null,
-      ),
-    ).toBe(false)
-  })
-
-  it("is false for an OK logger or one with no data at all", () => {
-    expect(isResuming(activity({ seconds_since_data: 0.4 }), 10)).toBe(false)
-    expect(
-      isResuming(
-        activity({
-          data_status: "NO_DATA",
-          records: 0,
-          seconds_since_data: null,
-        }),
-        10,
-      ),
-    ).toBe(false)
   })
 })
 
@@ -195,21 +134,6 @@ describe("DataActivity", () => {
     )
     const badge = screen.getByText("STALE 42s")
     expect(badge.getAttribute("title")).toBe("No data for 42s (threshold 10s)")
-  })
-
-  it("shows a RESUMING badge, not STALE 0s, once data comes back", () => {
-    render(
-      <DataActivity
-        entry={running({ data_status: "STALE", seconds_since_data: 0.4 })}
-        fresh
-        deadmanSeconds={10}
-      />,
-    )
-    expect(screen.queryByText(/STALE/)).toBeNull()
-    const badge = screen.getByText("RESUMING")
-    expect(badge.getAttribute("title")).toBe(
-      "Data resumed 0s ago; OK once the next record arrives in time (threshold 10s)",
-    )
   })
 
   it("shows a NO DATA badge", () => {
