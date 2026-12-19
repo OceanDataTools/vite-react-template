@@ -1,21 +1,25 @@
 import { render, screen } from "@testing-library/react"
 import { describe, expect, it } from "vitest"
-import type { LoggerStatus } from "../features/openrvdas/openrvdasSlice"
+import type {
+  LoggerActivity,
+  LoggerStatus,
+} from "../features/openrvdas/openrvdasSlice"
 import {
   activityOf,
   DataActivity,
   formatAge,
-  isResuming,
   problemTitle,
 } from "./DataActivity"
 
-const running = (fields: Partial<LoggerStatus> = {}): LoggerStatus => ({
-  status: "RUNNING",
-  config: "gyr1->net",
+const running: LoggerStatus = { status: "RUNNING", config: "gyr1->net" }
+
+const record = (fields: Partial<LoggerActivity> = {}): LoggerActivity => ({
   records: 12,
   seconds_since_data: 0.4,
-  data_status: "OK",
-  readers: [{ records: 12, seconds_since_data: 0.4, eof: false }],
+  deadman_seconds: null,
+  stale: false,
+  age: 0.2,
+  receivedAt: 0,
   ...fields,
 })
 
@@ -31,133 +35,86 @@ describe("formatAge", () => {
 
 describe("activityOf", () => {
   it("reports a running logger's activity", () => {
-    expect(activityOf(running(), true)).toEqual({
+    expect(activityOf(running, true, record({ deadman_seconds: 10 }))).toEqual({
       records: 12,
       secondsSinceData: 0.4,
+      deadmanSeconds: 10,
       problem: null,
     })
   })
 
-  it("reports STALE and NO_DATA as problems", () => {
-    expect(activityOf(running({ data_status: "STALE" }), true)?.problem).toBe(
+  it("reports a stale logger as STALE, or NO_DATA if it has read nothing", () => {
+    expect(activityOf(running, true, record({ stale: true }))?.problem).toBe(
       "STALE",
     )
-    expect(activityOf(running({ data_status: "NO_DATA" }), true)?.problem).toBe(
-      "NO_DATA",
+    expect(
+      activityOf(
+        running,
+        true,
+        record({ stale: true, records: 0, seconds_since_data: null }),
+      )?.problem,
+    ).toBe("NO_DATA")
+    expect(activityOf(running, true, record({ stale: null }))?.problem).toBe(
+      null,
     )
-    expect(activityOf(running({ data_status: null }), true)?.problem).toBe(null)
   })
 
   it("shows nothing for status from an older config", () => {
-    expect(activityOf(running(), false)).toBeNull()
+    expect(activityOf(running, false, record())).toBeNull()
   })
 
   it("shows nothing for a logger that isn't running", () => {
-    const exited: LoggerStatus = {
-      status: "EXITED",
-      config: "gyr1->off",
-      records: null,
-      seconds_since_data: null,
-      data_status: null,
-      readers: null,
-    }
-    expect(activityOf(exited, true)).toBeNull()
-    expect(activityOf(undefined, true)).toBeNull()
+    const exited: LoggerStatus = { status: "EXITED", config: "gyr1->off" }
+    expect(activityOf(exited, true, record())).toBeNull()
+    expect(activityOf(undefined, true, record())).toBeNull()
   })
 
-  it("shows nothing when the backend doesn't report activity", () => {
-    expect(
-      activityOf({ status: "RUNNING", config: "gyr1->net" }, true),
-    ).toBeNull()
+  it("shows nothing without a current activity record", () => {
+    expect(activityOf(running, true, undefined)).toBeNull()
+    expect(activityOf(running, true, record({ records: null }))).toBeNull()
   })
 })
 
 describe("problemTitle", () => {
   it("explains a stale logger, with its threshold when known", () => {
-    const stale = activityOf(
-      running({ data_status: "STALE", seconds_since_data: 42 }),
-      true,
-    )
-    expect(stale).not.toBeNull()
-    if (!stale) return
-    expect(problemTitle(stale, 10)).toBe("No data for 42s (threshold 10s)")
-    expect(problemTitle(stale, null)).toBe("No data for 42s")
+    const stale = (deadman: number | null) =>
+      activityOf(
+        running,
+        true,
+        record({
+          stale: true,
+          seconds_since_data: 42,
+          deadman_seconds: deadman,
+        }),
+      )
+    const withThreshold = stale(10)
+    const without = stale(null)
+    if (!withThreshold || !without) throw new Error("no activity")
+    expect(problemTitle(withThreshold)).toBe("No data for 42s (threshold 10s)")
+    expect(problemTitle(without)).toBe("No data for 42s")
   })
 
   it("explains a logger that hasn't read anything", () => {
     const noData = activityOf(
-      running({ data_status: "NO_DATA", records: 0, seconds_since_data: null }),
+      running,
       true,
+      record({
+        stale: true,
+        records: 0,
+        seconds_since_data: null,
+        deadman_seconds: 30,
+      }),
     )
-    expect(noData).not.toBeNull()
-    if (!noData) return
-    expect(problemTitle(noData, 30)).toBe(
+    if (!noData) throw new Error("no activity")
+    expect(problemTitle(noData)).toBe(
       "No data since the logger started (threshold 30s)",
     )
   })
 })
 
-describe("isResuming", () => {
-  const activity = (fields: Partial<LoggerStatus>) => {
-    const result = activityOf(running(fields), true)
-    if (!result) throw new Error("no activity")
-    return result
-  }
-
-  it("is true for a problem logger whose last record is within its threshold", () => {
-    expect(
-      isResuming(activity({ data_status: "STALE", seconds_since_data: 3 }), 10),
-    ).toBe(true)
-    expect(
-      isResuming(
-        activity({ data_status: "NO_DATA", seconds_since_data: 0.2 }),
-        10,
-      ),
-    ).toBe(true)
-  })
-
-  it("is false once the data is older than STALE allows", () => {
-    expect(
-      isResuming(
-        activity({ data_status: "STALE", seconds_since_data: 42 }),
-        10,
-      ),
-    ).toBe(false)
-  })
-
-  it("without a threshold, is true only for data younger than any STALE", () => {
-    expect(
-      isResuming(
-        activity({ data_status: "STALE", seconds_since_data: 0.4 }),
-        null,
-      ),
-    ).toBe(true)
-    expect(
-      isResuming(
-        activity({ data_status: "STALE", seconds_since_data: 3 }),
-        null,
-      ),
-    ).toBe(false)
-  })
-
-  it("is false for an OK logger or one with no data at all", () => {
-    expect(isResuming(activity({ seconds_since_data: 0.4 }), 10)).toBe(false)
-    expect(
-      isResuming(
-        activity({
-          data_status: "NO_DATA",
-          records: 0,
-          seconds_since_data: null,
-        }),
-        10,
-      ),
-    ).toBe(false)
-  })
-})
-
 describe("DataActivity", () => {
   it("renders a blinking dot and no badge when data is flowing", () => {
-    render(<DataActivity entry={running()} fresh />)
+    render(<DataActivity entry={running} fresh record={record()} />)
     const dot = screen.getByTestId("data-activity-dot")
     expect(dot.className).toContain("data-activity-blink")
     expect(dot.getAttribute("title")).toBe("12 records, last 0s ago")
@@ -165,19 +122,26 @@ describe("DataActivity", () => {
   })
 
   it("re-mounts the dot, restarting the blink, when records go up", () => {
-    const { rerender } = render(<DataActivity entry={running()} fresh />)
+    const { rerender } = render(
+      <DataActivity entry={running} fresh record={record()} />,
+    )
     const first = screen.getByTestId("data-activity-dot")
-    rerender(<DataActivity entry={running()} fresh />)
+    rerender(
+      <DataActivity entry={running} fresh record={record({ age: 0.5 })} />,
+    )
     expect(screen.getByTestId("data-activity-dot")).toBe(first)
-    rerender(<DataActivity entry={running({ records: 13 })} fresh />)
+    rerender(
+      <DataActivity entry={running} fresh record={record({ records: 13 })} />,
+    )
     expect(screen.getByTestId("data-activity-dot")).not.toBe(first)
   })
 
   it("renders a still grey dot before any data arrives", () => {
     render(
       <DataActivity
-        entry={running({ records: 0, seconds_since_data: null })}
+        entry={running}
         fresh
+        record={record({ records: 0, seconds_since_data: null })}
       />,
     )
     const dot = screen.getByTestId("data-activity-dot")
@@ -188,39 +152,25 @@ describe("DataActivity", () => {
   it("shows a STALE badge with its age and threshold", () => {
     render(
       <DataActivity
-        entry={running({ data_status: "STALE", seconds_since_data: 42 })}
+        entry={running}
         fresh
-        deadmanSeconds={10}
+        record={record({
+          stale: true,
+          seconds_since_data: 42,
+          deadman_seconds: 10,
+        })}
       />,
     )
     const badge = screen.getByText("STALE 42s")
     expect(badge.getAttribute("title")).toBe("No data for 42s (threshold 10s)")
   })
 
-  it("shows a RESUMING badge, not STALE 0s, once data comes back", () => {
-    render(
-      <DataActivity
-        entry={running({ data_status: "STALE", seconds_since_data: 0.4 })}
-        fresh
-        deadmanSeconds={10}
-      />,
-    )
-    expect(screen.queryByText(/STALE/)).toBeNull()
-    const badge = screen.getByText("RESUMING")
-    expect(badge.getAttribute("title")).toBe(
-      "Data resumed 0s ago; OK once the next record arrives in time (threshold 10s)",
-    )
-  })
-
   it("shows a NO DATA badge", () => {
     render(
       <DataActivity
-        entry={running({
-          data_status: "NO_DATA",
-          records: 0,
-          seconds_since_data: null,
-        })}
+        entry={running}
         fresh
+        record={record({ stale: true, records: 0, seconds_since_data: null })}
       />,
     )
     expect(screen.getByText("NO DATA")).toBeDefined()
@@ -228,7 +178,7 @@ describe("DataActivity", () => {
 
   it("renders nothing without activity to show", () => {
     const { container } = render(
-      <DataActivity entry={{ status: "RUNNING", config: "c" }} fresh />,
+      <DataActivity entry={running} fresh record={undefined} />,
     )
     expect(container.innerHTML).toBe("")
   })
