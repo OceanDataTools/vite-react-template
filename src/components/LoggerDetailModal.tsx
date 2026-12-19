@@ -37,6 +37,9 @@ export function LoggerDetailModal({ loggerId, onClose }: Props): JSX.Element {
   const loggerStatuses = useAppSelector(
     (s: RootState) => s.openrvdas.loggerStatuses,
   )
+  const loggerActivity = useAppSelector(
+    (s: RootState) => s.openrvdas.loggerActivity,
+  )
   const logEntries = useAppSelector((s: RootState) => s.openrvdas.logEntries)
 
   // Fetch results and the copied flag are keyed by what they belong to, so a
@@ -124,7 +127,10 @@ export function LoggerDetailModal({ loggerId, onClose }: Props): JSX.Element {
   const statusIsFresh =
     logger?.active_config != null && cdsEntry?.config === logger.active_config
   const effectiveStatus = statusIsFresh ? cdsEntry.status : null
-  const activity = activityOf(cdsEntry, statusIsFresh)
+  const activityRecord = logger
+    ? (loggerActivity[logger.id] as (typeof loggerActivity)[string] | undefined)
+    : undefined
+  const activity = activityOf(cdsEntry, statusIsFresh, activityRecord)
   const badgeClass = effectiveStatus
     ? (CDS_STATUS_BADGE[effectiveStatus] ?? "badge-ghost")
     : logger?.running
@@ -192,7 +198,7 @@ export function LoggerDetailModal({ loggerId, onClose }: Props): JSX.Element {
                     <DataActivity
                       entry={cdsEntry}
                       fresh={statusIsFresh}
-                      deadmanSeconds={logger.deadman_seconds}
+                      record={activityRecord}
                     />
                     <span className="font-mono">
                       {activity.records.toLocaleString()} records
@@ -202,11 +208,11 @@ export function LoggerDetailModal({ loggerId, onClose }: Props): JSX.Element {
                   </dd>
                 </>
               )}
-              {logger.deadman_seconds != null && (
+              {activity?.deadmanSeconds != null && (
                 <>
                   <dt className="opacity-60">Deadman</dt>
                   <dd className="font-mono">
-                    {formatAge(logger.deadman_seconds)}
+                    {formatAge(activity.deadmanSeconds)}
                   </dd>
                 </>
               )}

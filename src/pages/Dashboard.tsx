@@ -59,6 +59,7 @@ export const Dashboard = (): JSX.Element => {
     modes,
     loggers,
     loggerStatuses,
+    loggerActivity,
     loggerLastLevel,
     loading,
     activatingCount,
@@ -476,7 +477,7 @@ export const Dashboard = (): JSX.Element => {
                               <DataActivity
                                 entry={cdsEntry}
                                 fresh={statusIsFresh}
-                                deadmanSeconds={logger.deadman_seconds}
+                                record={loggerActivity[logger.id]}
                               />
                             </div>
                           </td>

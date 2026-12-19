@@ -11,27 +11,32 @@ import {
 } from "./openrvdasThunks"
 import { modeConfigFor } from "./modeConfig"
 
-// One reader's activity, from logger_manager (OpenRVDAS #765).
-export type ReaderActivity = {
-  records: number
-  seconds_since_data: number | null
-  eof: boolean
-}
-
-// "OK" | "STALE" | "NO_DATA" when the logger has a deadman threshold.
-export type DataStatus = "OK" | "STALE" | "NO_DATA"
-
-// A logger's entry in the logger_status message. The data activity fields
-// (OpenRVDAS #765) are null when the logger isn't RUNNING, and missing when
-// the backend predates them.
+// A logger's entry in the logger_status message.
 export type LoggerStatus = {
   status: string
   config: string | null
-  records?: number | null
-  seconds_since_data?: number | null
-  data_status?: DataStatus | null
-  readers?: ReaderActivity[] | null
 }
+
+// A logger's latest status:activity:<logger> record from its ActivityWriter
+// (OpenRVDAS #765), as the backend forwards it in logger_activity messages,
+// about once a second while the logger runs. age is how old the record was,
+// in seconds, when the backend sent it.
+export type LoggerActivityRecord = {
+  records: number | null
+  seconds_since_data: number | null
+  deadman_seconds: number | null
+  stale: boolean | null
+  age: number
+}
+
+// The same, plus when it arrived (Date.now()), so a logger that stops
+// publishing can be forgotten (see expireLoggerActivity).
+export type LoggerActivity = LoggerActivityRecord & { receivedAt: number }
+
+// A logger's activity is forgotten once no record has arrived for this long:
+// several of its once-a-second reports, plus the backend's resubscribe gaps.
+export const ACTIVITY_EXPIRY_MS = 5_000
+
 export type LogEntry = {
   source: string
   timestamp: number
@@ -59,6 +64,7 @@ type OpenRVDASState = {
   modes: Mode[]
   loggers: Logger[]
   loggerStatuses: Record<string, LoggerStatus>
+  loggerActivity: Record<string, LoggerActivity>
   logEntries: LogEntry[]
   loggerLastLevel: Record<string, { levelname: string; levelno: number }>
   // Per-logger Unix timestamp set when the supervisor acknowledges a config
@@ -80,6 +86,7 @@ const initialState: OpenRVDASState = {
   modes: [],
   loggers: [],
   loggerStatuses: {},
+  loggerActivity: {},
   logEntries: [],
   loggerLastLevel: {},
   loggerLastLevelClearedAt: {},
@@ -109,6 +116,38 @@ export const openrvdasSlice = createSlice({
     },
     clearLoggerStatuses(state) {
       state.loggerStatuses = {}
+    },
+    // Merge a logger_activity message, which carries only the loggers with
+    // a new record. receivedAt is the time it arrived (Date.now()).
+    setLoggerActivity: {
+      reducer(
+        state,
+        action: PayloadAction<{
+          records: Record<string, LoggerActivityRecord>
+          receivedAt: number
+        }>,
+      ) {
+        const { records, receivedAt } = action.payload
+        for (const [id, record] of Object.entries(records)) {
+          state.loggerActivity[id] = { ...record, receivedAt }
+        }
+      },
+      prepare(records: Record<string, LoggerActivityRecord>) {
+        return { payload: { records, receivedAt: Date.now() } }
+      },
+    },
+    // Forget the activity of loggers with no record in ACTIVITY_EXPIRY_MS
+    // before now (Date.now()).
+    expireLoggerActivity(state, action: PayloadAction<number>) {
+      const cutoff = action.payload - ACTIVITY_EXPIRY_MS
+      for (const [id, activity] of Object.entries(state.loggerActivity)) {
+        if (activity.receivedAt < cutoff) {
+          Reflect.deleteProperty(state.loggerActivity, id)
+        }
+      }
+    },
+    clearLoggerActivity(state) {
+      state.loggerActivity = {}
     },
     setWsStatus(state, action: PayloadAction<WSStatus>) {
       state.wsStatus = action.payload
@@ -236,6 +275,9 @@ export const {
   clearLoadConfigError,
   setLoggerStatuses,
   clearLoggerStatuses,
+  setLoggerActivity,
+  expireLoggerActivity,
+  clearLoggerActivity,
   setWsStatus,
   addLogEntries,
   clearLogEntries,
