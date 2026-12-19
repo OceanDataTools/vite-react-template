@@ -191,4 +191,58 @@ describe("useLoggerStateWS", () => {
       vi.useRealTimers()
     }
   })
+
+  it("keeps activity while it arrives, and forgets it when it stops", () => {
+    vi.useFakeTimers()
+    try {
+      const store = makeStore()
+      const wrapper = ({ children }: PropsWithChildren) => (
+        <Provider store={store}>{children}</Provider>
+      )
+      renderHook(
+        () => {
+          useLoggerStateWS()
+        },
+        { wrapper },
+      )
+      const [ws] = FakeWebSocket.instances
+      const activity = () => store.getState().openrvdas.loggerActivity
+      const record = (records: number) => ({
+        records,
+        seconds_since_data: 0.2,
+        deadman_seconds: 10,
+        stale: false,
+        age: 0.1,
+      })
+
+      act(() => {
+        ws.open()
+        ws.send({
+          type: "logger_activity",
+          data: { gyr1: record(1), s330: record(5) },
+        })
+      })
+      expect(activity().gyr1.records).toBe(1)
+      expect(activity().s330.records).toBe(5)
+
+      // gyr1 keeps reporting; s330 stops, and is gone after more than
+      // ACTIVITY_EXPIRY_MS (5 s)
+      for (let i = 2; i <= 7; i++) {
+        act(() => {
+          vi.advanceTimersByTime(1_000)
+          ws.send({ type: "logger_activity", data: { gyr1: record(i) } })
+        })
+      }
+      expect(activity().gyr1.records).toBe(7)
+      expect(activity().s330).toBeUndefined()
+
+      // Without the socket, nothing is current
+      act(() => {
+        ws.close()
+      })
+      expect(activity()).toEqual({})
+    } finally {
+      vi.useRealTimers()
+    }
+  })
 })

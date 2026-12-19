@@ -1,6 +1,6 @@
 import type { JSX } from "react"
 import type {
-  DataStatus,
+  LoggerActivity,
   LoggerStatus,
 } from "../features/openrvdas/openrvdasSlice"
 
@@ -15,64 +15,40 @@ export function formatAge(seconds: number): string {
 export type Activity = {
   records: number
   secondsSinceData: number | null
-  // Set when the logger has gone past its deadman threshold
-  problem: Exclude<DataStatus, "OK"> | null
+  // The logger's deadman threshold, if it has one
+  deadmanSeconds: number | null
+  // Set when the logger has gone past its deadman threshold: NO_DATA if it
+  // hasn't read anything since it started, STALE otherwise
+  problem: "STALE" | "NO_DATA" | null
 }
 
 // The data activity to show for a logger, or null if there's nothing to
 // show: the logger isn't RUNNING, its status belongs to a config it is no
-// longer running (fresh is false), or the backend doesn't report activity.
+// longer running (fresh is false), or it has no current activity record
+// from its ActivityWriter (it has none, or it has stopped reporting).
 export function activityOf(
   entry: LoggerStatus | undefined,
   fresh: boolean,
+  record: LoggerActivity | undefined,
 ): Activity | null {
   if (!fresh || entry?.status !== "RUNNING") return null
-  if (typeof entry.records !== "number") return null
-  const problem =
-    entry.data_status === "STALE" || entry.data_status === "NO_DATA"
-      ? entry.data_status
-      : null
+  if (!record || typeof record.records !== "number") return null
+  let problem: Activity["problem"] = null
+  if (record.stale) problem = record.records > 0 ? "STALE" : "NO_DATA"
   return {
-    records: entry.records,
-    secondsSinceData: entry.seconds_since_data ?? null,
+    records: record.records,
+    secondsSinceData: record.seconds_since_data ?? null,
+    deadmanSeconds: record.deadman_seconds ?? null,
     problem,
   }
 }
 
-// How often a logger reports its reads to logger_manager
-// (STATUS_INTERVAL in OpenRVDAS's server/logger_runner.py). logger_manager
-// calls a logger STALE only once it has gone deadman_seconds plus this long
-// without data.
-const STATUS_INTERVAL_SECONDS = 1
-
-// Whether a STALE or NO_DATA logger has started reading data again.
-// logger_manager keeps such a logger STALE/NO_DATA until a second record
-// arrives within its threshold, so the latest record can be recent. It must
-// be if it is younger than the threshold allows for a real STALE; without
-// a threshold, younger than the shortest one possible.
-export function isResuming(
-  activity: Activity,
-  deadmanSeconds?: number | null,
-): boolean {
-  if (!activity.problem || activity.secondsSinceData == null) return false
-  const limit = (deadmanSeconds ?? 0) + STATUS_INTERVAL_SECONDS
-  return activity.secondsSinceData <= limit
-}
-
 // Tooltip for the deadman badge, e.g. "No data for 42s (threshold 10s)".
-export function problemTitle(
-  activity: Activity,
-  deadmanSeconds?: number | null,
-): string {
+export function problemTitle(activity: Activity): string {
   const threshold =
-    deadmanSeconds != null ? ` (threshold ${formatAge(deadmanSeconds)})` : ""
-  if (isResuming(activity, deadmanSeconds)) {
-    const age = formatAge(activity.secondsSinceData ?? 0)
-    return (
-      `Data resumed ${age} ago; OK once the next record arrives in time` +
-      threshold
-    )
-  }
+    activity.deadmanSeconds != null
+      ? ` (threshold ${formatAge(activity.deadmanSeconds)})`
+      : ""
   if (activity.problem === "NO_DATA") {
     return `No data since the logger started${threshold}`
   }
@@ -83,11 +59,7 @@ export function problemTitle(
   return `No data for ${age}${threshold}`
 }
 
-function problemLabel(
-  activity: Activity,
-  deadmanSeconds?: number | null,
-): string {
-  if (isResuming(activity, deadmanSeconds)) return "RESUMING"
+function problemLabel(activity: Activity): string {
   if (activity.problem === "NO_DATA") return "NO DATA"
   return activity.secondsSinceData != null
     ? `STALE ${formatAge(activity.secondsSinceData)}`
@@ -96,23 +68,22 @@ function problemLabel(
 
 // A running logger's data activity: a dot that blinks each time the logger
 // reads more records, and a warning badge when it has gone longer than its
-// deadman threshold without data, which reads RESUMING once data has come
-// back but logger_manager is still waiting for a second record. Renders
-// nothing when there's no activity to show (see activityOf()).
+// deadman threshold without data. Renders nothing when there's no activity
+// to show (see activityOf()).
 export function DataActivity({
   entry,
   fresh,
-  deadmanSeconds,
+  record,
   dotSize = "0.5rem",
   badgeSizeClass = "badge-xs",
 }: {
   entry: LoggerStatus | undefined
   fresh: boolean
-  deadmanSeconds?: number | null
+  record: LoggerActivity | undefined
   dotSize?: string
   badgeSizeClass?: string
 }): JSX.Element | null {
-  const activity = activityOf(entry, fresh)
+  const activity = activityOf(entry, fresh, record)
   if (!activity) return null
 
   const hasData = activity.records > 0
@@ -141,9 +112,9 @@ export function DataActivity({
       {activity.problem && (
         <span
           className={`badge ${badgeSizeClass} badge-warning shrink-0 whitespace-nowrap`}
-          title={problemTitle(activity, deadmanSeconds)}
+          title={problemTitle(activity)}
         >
-          {problemLabel(activity, deadmanSeconds)}
+          {problemLabel(activity)}
         </span>
       )}
     </>
