@@ -8,13 +8,21 @@ import {
 } from "../features/openrvdas/openrvdasThunks"
 import {
   setLoggerStatuses,
+  setLoggerActivity,
+  expireLoggerActivity,
+  clearLoggerActivity,
   setWsStatus,
   addLogEntries,
   clearLogEntries,
+  type LoggerActivityRecord,
   type LoggerStatus,
   type LogEntry,
   type WSStatus,
 } from "../features/openrvdas/openrvdasSlice"
+
+// How often to forget the data activity of loggers that have stopped
+// reporting it (see expireLoggerActivity)
+const ACTIVITY_EXPIRY_CHECK_MS = 1_000
 
 function wsBaseUrl(): string {
   const base = AppConfig.apiBaseUrl || window.location.origin
@@ -78,7 +86,10 @@ export function useLoggerStateWS(): void {
           const msg = JSON.parse(event.data as string) as {
             type: string
             cds_connected?: boolean
-            data?: Record<string, LoggerStatus> | LogEntry[]
+            data?:
+              | Record<string, LoggerStatus>
+              | Record<string, LoggerActivityRecord>
+              | LogEntry[]
           }
           if (msg.type === "update") {
             void dispatch(fetchModesThunk())
@@ -88,6 +99,12 @@ export function useLoggerStateWS(): void {
           } else if (msg.type === "logger_status" && msg.data) {
             dispatch(
               setLoggerStatuses(msg.data as Record<string, LoggerStatus>),
+            )
+          } else if (msg.type === "logger_activity" && msg.data) {
+            dispatch(
+              setLoggerActivity(
+                msg.data as Record<string, LoggerActivityRecord>,
+              ),
             )
           } else if (msg.type === "log_entries" && msg.data) {
             if (pendingLogClear.current) {
@@ -108,6 +125,9 @@ export function useLoggerStateWS(): void {
       ws.onclose = () => {
         if (!isCurrent()) return
         wsRef.current = null
+        // Activity can't be kept up to date without the socket, so show none
+        // rather than let it look current until it expires.
+        dispatch(clearLoggerActivity())
         if (!unmounted.current) {
           setWsOpen(false)
           setCdsConnected(null)
@@ -135,10 +155,17 @@ export function useLoggerStateWS(): void {
     window.addEventListener("focus", reconnectNow)
     document.addEventListener("visibilitychange", onVisibilityChange)
 
+    // Forget the activity of loggers that have stopped reporting it, so a
+    // logger that stops doesn't look alive.
+    const expiryTimer = setInterval(() => {
+      dispatch(expireLoggerActivity(Date.now()))
+    }, ACTIVITY_EXPIRY_CHECK_MS)
+
     connect()
 
     return () => {
       unmounted.current = true
+      clearInterval(expiryTimer)
       window.removeEventListener("online", reconnectNow)
       window.removeEventListener("focus", reconnectNow)
       document.removeEventListener("visibilitychange", onVisibilityChange)

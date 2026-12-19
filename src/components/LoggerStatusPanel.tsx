@@ -37,6 +37,9 @@ export function LoggerStatusPanel({
   const loggerStatuses = useAppSelector(
     (s: RootState) => s.openrvdas.loggerStatuses,
   )
+  const loggerActivity = useAppSelector(
+    (s: RootState) => s.openrvdas.loggerActivity,
+  )
   const loggerLastLevel = useAppSelector(
     (s: RootState) => s.openrvdas.loggerLastLevel,
   )
@@ -166,7 +169,7 @@ export function LoggerStatusPanel({
                           <DataActivity
                             entry={cdsEntry}
                             fresh={statusIsFresh}
-                            deadmanSeconds={logger.deadman_seconds}
+                            record={loggerActivity[logger.id]}
                             dotSize={dotSize}
                             badgeSizeClass={badgeSizeClass}
                           />
