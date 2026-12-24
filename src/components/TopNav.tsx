@@ -23,6 +23,13 @@ const WS_STATUS_STYLE: Record<WSStatus, { dot: string; label: string }> = {
   disconnected: { dot: "bg-error", label: "disconnected" },
 }
 
+// Connected to the backend and the data server, but logger_manager has
+// stopped sending status, so logger statuses may be out of date
+const MANAGER_NOT_REPORTING_STYLE = {
+  dot: "bg-warning",
+  label: "logger manager not reporting",
+}
+
 export const TopNav = (): JSX.Element => {
   const location = useLocation()
   const dispatch = useAppDispatch()
@@ -30,6 +37,13 @@ export const TopNav = (): JSX.Element => {
   const wsStatus = useAppSelector(
     (state: RootState) => state.openrvdas.wsStatus,
   )
+  const managerReporting = useAppSelector(
+    (state: RootState) => state.openrvdas.managerReporting,
+  )
+  const managerDown = wsStatus === "connected" && managerReporting === false
+  const statusStyle = managerDown
+    ? MANAGER_NOT_REPORTING_STYLE
+    : WS_STATUS_STYLE[wsStatus]
   const version = useAppVersion()
   const hideNavPaths = ["/login"]
 
@@ -87,9 +101,9 @@ export const TopNav = (): JSX.Element => {
       <div className="flex grow justify-end px-2">
         <div className="flex items-center gap-2 mr-4 text-sm opacity-70">
           <span
-            className={`inline-block w-3 h-3 rounded-full shrink-0 ${WS_STATUS_STYLE[wsStatus].dot} ${wsStatus === "connected" ? "" : "animate-pulse"}`}
+            className={`inline-block w-3 h-3 rounded-full shrink-0 ${statusStyle.dot} ${wsStatus === "connected" && !managerDown ? "" : "animate-pulse"}`}
           />
-          {WS_STATUS_STYLE[wsStatus].label}
+          {statusStyle.label}
         </div>
         <div className="flex items-stretch">
           {!isDrawer &&

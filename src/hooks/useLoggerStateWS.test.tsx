@@ -245,4 +245,54 @@ describe("useLoggerStateWS", () => {
       vi.useRealTimers()
     }
   })
+
+  it("tracks whether logger_manager is reporting, and replaces status snapshots", () => {
+    const store = makeStore()
+    const wrapper = ({ children }: PropsWithChildren) => (
+      <Provider store={store}>{children}</Provider>
+    )
+    renderHook(
+      () => {
+        useLoggerStateWS()
+      },
+      { wrapper },
+    )
+    const [ws] = FakeWebSocket.instances
+    const state = () => store.getState().openrvdas
+    const running = (config: string) => ({ status: "RUNNING", config })
+
+    expect(state().managerReporting).toBeNull()
+    act(() => {
+      ws.open()
+      ws.send({ type: "manager_status", reporting: true, age: 0.2 })
+      ws.send({
+        type: "logger_status",
+        data: { gyr1: running("gyr1->on"), s330: running("s330->on") },
+        age: 0.2,
+      })
+    })
+    expect(state().managerReporting).toBe(true)
+    expect(Object.keys(state().loggerStatuses)).toEqual(["gyr1", "s330"])
+
+    // A logger missing from the next snapshot has been removed
+    act(() => {
+      ws.send({
+        type: "logger_status",
+        data: { gyr1: running("gyr1->on") },
+        age: 0.1,
+      })
+    })
+    expect(Object.keys(state().loggerStatuses)).toEqual(["gyr1"])
+
+    act(() => {
+      ws.send({ type: "manager_status", reporting: false, age: 6 })
+    })
+    expect(state().managerReporting).toBe(false)
+
+    // Unknown again without the socket
+    act(() => {
+      ws.close()
+    })
+    expect(state().managerReporting).toBeNull()
+  })
 })

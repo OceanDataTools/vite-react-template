@@ -19,6 +19,7 @@ import {
 } from "../features/openrvdas/openrvdasThunks"
 import type { ConfigPreview } from "../features/openrvdas/openrvdasThunks"
 import { loggersOffMode, modeConfigFor } from "../features/openrvdas/modeConfig"
+import { loggerStatusDisplay } from "../features/openrvdas/loggerStatus"
 import { ConfigFileBrowser } from "../components/ConfigFileBrowser"
 import { DataActivity } from "../components/DataActivity"
 import { LogPanel } from "../components/LogPanel"
@@ -45,13 +46,6 @@ function formatDate(iso: string | null): string {
   })
 }
 
-const CDS_STATUS_BADGE: Record<string, string> = {
-  RUNNING: "badge-success",
-  STARTING: "badge-warning",
-  FAILED: "badge-error",
-  EXITED: "badge-ghost",
-}
-
 export const Dashboard = (): JSX.Element => {
   const dispatch = useAppDispatch()
   const {
@@ -59,6 +53,7 @@ export const Dashboard = (): JSX.Element => {
     modes,
     loggers,
     loggerStatuses,
+    managerReporting,
     loggerActivity,
     loggerLastLevel,
     loading,
@@ -424,22 +419,16 @@ export const Dashboard = (): JSX.Element => {
                     .map(logger => {
                       const cdsEntry = loggerStatuses[logger.id] as
                         (typeof loggerStatuses)[string] | undefined
-                      // Only trust CDS status if it matches the currently active config,
-                      // so stale data from the previous config doesn't linger after a reload.
-                      const statusIsFresh =
-                        logger.active_config != null &&
-                        cdsEntry?.config === logger.active_config
-                      const effectiveStatus = statusIsFresh
-                        ? cdsEntry.status
-                        : null
-                      const badgeClass = effectiveStatus
-                        ? (CDS_STATUS_BADGE[effectiveStatus] ?? "badge-ghost")
-                        : logger.running
-                          ? "badge-success"
-                          : "badge-ghost"
-                      const statusLabel =
-                        effectiveStatus ??
-                        (logger.running ? "running" : "EXITED")
+                      const {
+                        statusIsFresh,
+                        label: statusLabel,
+                        badgeClass,
+                      } = loggerStatusDisplay(
+                        logger,
+                        cdsEntry,
+                        managerReporting,
+                        "running",
+                      )
                       const modeConfig = modeConfigFor(logger, activeMode)
                       const isOffMode =
                         modeConfig !== null &&

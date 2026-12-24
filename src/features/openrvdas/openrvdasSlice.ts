@@ -64,6 +64,10 @@ type OpenRVDASState = {
   modes: Mode[]
   loggers: Logger[]
   loggerStatuses: Record<string, LoggerStatus>
+  // Whether logger_manager is reporting, from the backend's manager_status
+  // message; null until the backend says, or while disconnected. While it's
+  // false, loggerStatuses and the loggers' running flags may be out of date.
+  managerReporting: boolean | null
   loggerActivity: Record<string, LoggerActivity>
   logEntries: LogEntry[]
   loggerLastLevel: Record<string, { levelname: string; levelno: number }>
@@ -86,6 +90,7 @@ const initialState: OpenRVDASState = {
   modes: [],
   loggers: [],
   loggerStatuses: {},
+  managerReporting: null,
   loggerActivity: {},
   logEntries: [],
   loggerLastLevel: {},
@@ -108,11 +113,16 @@ export const openrvdasSlice = createSlice({
     clearLoadConfigError(state) {
       state.loadConfigError = null
     },
+    // Each logger_status message is a full snapshot, so it replaces the last
+    // one: a logger missing from it has been removed.
     setLoggerStatuses(
       state,
       action: PayloadAction<Record<string, LoggerStatus>>,
     ) {
-      state.loggerStatuses = { ...state.loggerStatuses, ...action.payload }
+      state.loggerStatuses = action.payload
+    },
+    setManagerReporting(state, action: PayloadAction<boolean | null>) {
+      state.managerReporting = action.payload
     },
     clearLoggerStatuses(state) {
       state.loggerStatuses = {}
@@ -274,6 +284,7 @@ export const {
   clearError,
   clearLoadConfigError,
   setLoggerStatuses,
+  setManagerReporting,
   clearLoggerStatuses,
   setLoggerActivity,
   expireLoggerActivity,

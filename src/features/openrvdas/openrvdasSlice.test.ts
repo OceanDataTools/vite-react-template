@@ -4,6 +4,8 @@ import reducer, {
   clearLoggerActivity,
   expireLoggerActivity,
   setLoggerActivity,
+  setLoggerStatuses,
+  setManagerReporting,
 } from "./openrvdasSlice"
 
 const record = (records: number) => ({
@@ -52,5 +54,32 @@ describe("logger activity", () => {
   it("clears everything", () => {
     const state = reducer(initial, setLoggerActivity({ gyr1: record(1) }))
     expect(reducer(state, clearLoggerActivity()).loggerActivity).toEqual({})
+  })
+})
+
+describe("logger statuses", () => {
+  it("replaces the last snapshot, so removed loggers clear", () => {
+    let state = reducer(
+      initial,
+      setLoggerStatuses({
+        gyr1: { status: "RUNNING", config: "gyr1->on" },
+        s330: { status: "RUNNING", config: "s330->on" },
+      }),
+    )
+    state = reducer(
+      state,
+      setLoggerStatuses({ gyr1: { status: "EXITED", config: "gyr1->off" } }),
+    )
+    expect(state.loggerStatuses).toEqual({
+      gyr1: { status: "EXITED", config: "gyr1->off" },
+    })
+    expect(reducer(state, setLoggerStatuses({})).loggerStatuses).toEqual({})
+  })
+
+  it("stores whether logger_manager is reporting", () => {
+    expect(initial.managerReporting).toBeNull()
+    const down = reducer(initial, setManagerReporting(false))
+    expect(down.managerReporting).toBe(false)
+    expect(reducer(down, setManagerReporting(null)).managerReporting).toBeNull()
   })
 })
