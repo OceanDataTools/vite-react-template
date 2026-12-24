@@ -8,6 +8,7 @@ import {
 } from "../features/openrvdas/openrvdasThunks"
 import {
   setLoggerStatuses,
+  setManagerReporting,
   setLoggerActivity,
   expireLoggerActivity,
   clearLoggerActivity,
@@ -86,6 +87,7 @@ export function useLoggerStateWS(): void {
           const msg = JSON.parse(event.data as string) as {
             type: string
             cds_connected?: boolean
+            reporting?: boolean
             data?:
               | Record<string, LoggerStatus>
               | Record<string, LoggerActivityRecord>
@@ -96,6 +98,8 @@ export function useLoggerStateWS(): void {
             void dispatch(fetchLoggersThunk())
           } else if (msg.type === "status") {
             setCdsConnected(msg.cds_connected ?? null)
+          } else if (msg.type === "manager_status") {
+            dispatch(setManagerReporting(msg.reporting ?? null))
           } else if (msg.type === "logger_status" && msg.data) {
             dispatch(
               setLoggerStatuses(msg.data as Record<string, LoggerStatus>),
@@ -128,6 +132,8 @@ export function useLoggerStateWS(): void {
         // Activity can't be kept up to date without the socket, so show none
         // rather than let it look current until it expires.
         dispatch(clearLoggerActivity())
+        // Nor can logger_manager be heard: unknown until the backend says
+        dispatch(setManagerReporting(null))
         if (!unmounted.current) {
           setWsOpen(false)
           setCdsConnected(null)

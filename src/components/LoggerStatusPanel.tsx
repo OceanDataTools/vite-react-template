@@ -4,6 +4,7 @@ import { useLocalStorage } from "../hooks/useLocalStorage"
 import { useLocation } from "react-router-dom"
 import { useAppSelector } from "../app/hooks"
 import type { RootState } from "../app/store"
+import { loggerStatusDisplay } from "../features/openrvdas/loggerStatus"
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
 import {
   faExpand,
@@ -13,13 +14,6 @@ import {
 } from "@fortawesome/free-solid-svg-icons"
 import { DataActivity } from "./DataActivity"
 import { LoggerDetailModal } from "./LoggerDetailModal"
-
-const CDS_STATUS_BADGE: Record<string, string> = {
-  RUNNING: "badge-success",
-  STARTING: "badge-warning",
-  FAILED: "badge-error",
-  EXITED: "badge-ghost",
-}
 
 export function LoggerStatusPanel({
   fullHeight = false,
@@ -36,6 +30,9 @@ export function LoggerStatusPanel({
   const loggers = useAppSelector((s: RootState) => s.openrvdas.loggers)
   const loggerStatuses = useAppSelector(
     (s: RootState) => s.openrvdas.loggerStatuses,
+  )
+  const managerReporting = useAppSelector(
+    (s: RootState) => s.openrvdas.managerReporting,
   )
   const loggerActivity = useAppSelector(
     (s: RootState) => s.openrvdas.loggerActivity,
@@ -125,19 +122,11 @@ export function LoggerStatusPanel({
                   return loggers.map(logger => {
                     const cdsEntry = loggerStatuses[logger.id] as
                       (typeof loggerStatuses)[string] | undefined
-                    const statusIsFresh =
-                      logger.active_config != null &&
-                      cdsEntry?.config === logger.active_config
-                    const effectiveStatus = statusIsFresh
-                      ? cdsEntry.status
-                      : null
-                    const badgeClass = effectiveStatus
-                      ? (CDS_STATUS_BADGE[effectiveStatus] ?? "badge-ghost")
-                      : logger.running
-                        ? "badge-success"
-                        : "badge-ghost"
-                    const statusLabel =
-                      effectiveStatus ?? (logger.running ? "RUNNING" : "EXITED")
+                    const {
+                      statusIsFresh,
+                      label: statusLabel,
+                      badgeClass,
+                    } = loggerStatusDisplay(logger, cdsEntry, managerReporting)
 
                     const lvl = loggerLastLevel[logger.id] as
                       (typeof loggerLastLevel)[string] | undefined

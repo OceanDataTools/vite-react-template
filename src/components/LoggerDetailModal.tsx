@@ -8,14 +8,8 @@ import { dump as yamlDump } from "js-yaml"
 import { EntryRow } from "./LogPanel"
 import { useAuthFetch } from "../hooks/useAuthFetch"
 import { modeConfigFor } from "../features/openrvdas/modeConfig"
+import { loggerStatusDisplay } from "../features/openrvdas/loggerStatus"
 import { activityOf, DataActivity, formatAge } from "./DataActivity"
-
-const CDS_STATUS_BADGE: Record<string, string> = {
-  RUNNING: "badge-success",
-  STARTING: "badge-warning",
-  FAILED: "badge-error",
-  EXITED: "badge-ghost",
-}
 
 type Props = {
   loggerId: string | null
@@ -36,6 +30,9 @@ export function LoggerDetailModal({ loggerId, onClose }: Props): JSX.Element {
   const modes = useAppSelector((s: RootState) => s.openrvdas.modes)
   const loggerStatuses = useAppSelector(
     (s: RootState) => s.openrvdas.loggerStatuses,
+  )
+  const managerReporting = useAppSelector(
+    (s: RootState) => s.openrvdas.managerReporting,
   )
   const loggerActivity = useAppSelector(
     (s: RootState) => s.openrvdas.loggerActivity,
@@ -124,20 +121,16 @@ export function LoggerDetailModal({ loggerId, onClose }: Props): JSX.Element {
   const activeMode = modes.find(m => m.active) ?? null
   const modeConfig = logger ? modeConfigFor(logger, activeMode) : null
   const isOffMode = modeConfig !== null && logger?.active_config !== modeConfig
-  const statusIsFresh =
-    logger?.active_config != null && cdsEntry?.config === logger.active_config
-  const effectiveStatus = statusIsFresh ? cdsEntry.status : null
+  const display = logger
+    ? loggerStatusDisplay(logger, cdsEntry, managerReporting)
+    : null
+  const statusIsFresh = display?.statusIsFresh ?? false
   const activityRecord = logger
     ? (loggerActivity[logger.id] as (typeof loggerActivity)[string] | undefined)
     : undefined
   const activity = activityOf(cdsEntry, statusIsFresh, activityRecord)
-  const badgeClass = effectiveStatus
-    ? (CDS_STATUS_BADGE[effectiveStatus] ?? "badge-ghost")
-    : logger?.running
-      ? "badge-success"
-      : "badge-ghost"
-  const statusLabel =
-    effectiveStatus ?? (logger?.running ? "RUNNING" : "EXITED")
+  const badgeClass = display?.badgeClass ?? "badge-ghost"
+  const statusLabel = display?.label ?? "EXITED"
 
   const recentEntries = loggerId
     ? logEntries
