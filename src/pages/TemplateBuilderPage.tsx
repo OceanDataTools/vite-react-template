@@ -323,8 +323,8 @@ loggers:
 loggers:
   sensor1:
     configs:
-      sensor1->off: null
-      sensor1->on:
+      sensor1-off: null
+      sensor1-on:
         config_template: file_writer`}
             </pre>
           </div>
