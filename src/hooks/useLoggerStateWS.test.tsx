@@ -267,7 +267,7 @@ describe("useLoggerStateWS", () => {
       ws.send({ type: "manager_status", reporting: true, age: 0.2 })
       ws.send({
         type: "logger_status",
-        data: { gyr1: running("gyr1->on"), s330: running("s330->on") },
+        data: { gyr1: running("gyr1-on"), s330: running("s330-on") },
         age: 0.2,
       })
     })
@@ -278,7 +278,7 @@ describe("useLoggerStateWS", () => {
     act(() => {
       ws.send({
         type: "logger_status",
-        data: { gyr1: running("gyr1->on") },
+        data: { gyr1: running("gyr1-on") },
         age: 0.1,
       })
     })
