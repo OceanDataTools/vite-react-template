@@ -62,16 +62,16 @@ describe("logger statuses", () => {
     let state = reducer(
       initial,
       setLoggerStatuses({
-        gyr1: { status: "RUNNING", config: "gyr1->on" },
-        s330: { status: "RUNNING", config: "s330->on" },
+        gyr1: { status: "RUNNING", config: "gyr1-on" },
+        s330: { status: "RUNNING", config: "s330-on" },
       }),
     )
     state = reducer(
       state,
-      setLoggerStatuses({ gyr1: { status: "EXITED", config: "gyr1->off" } }),
+      setLoggerStatuses({ gyr1: { status: "EXITED", config: "gyr1-off" } }),
     )
     expect(state.loggerStatuses).toEqual({
-      gyr1: { status: "EXITED", config: "gyr1->off" },
+      gyr1: { status: "EXITED", config: "gyr1-off" },
     })
     expect(reducer(state, setLoggerStatuses({})).loggerStatuses).toEqual({})
   })
