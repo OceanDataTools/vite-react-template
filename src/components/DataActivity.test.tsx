@@ -11,7 +11,7 @@ import {
   problemTitle,
 } from "./DataActivity"
 
-const running: LoggerStatus = { status: "RUNNING", config: "gyr1->net" }
+const running: LoggerStatus = { status: "RUNNING", config: "gyr1-net" }
 
 const record = (fields: Partial<LoggerActivity> = {}): LoggerActivity => ({
   records: 12,
@@ -64,7 +64,7 @@ describe("activityOf", () => {
   })
 
   it("shows nothing for a logger that isn't running", () => {
-    const exited: LoggerStatus = { status: "EXITED", config: "gyr1->off" }
+    const exited: LoggerStatus = { status: "EXITED", config: "gyr1-off" }
     expect(activityOf(exited, true, record())).toBeNull()
     expect(activityOf(undefined, true, record())).toBeNull()
   })
