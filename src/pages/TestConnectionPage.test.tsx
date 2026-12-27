@@ -120,10 +120,15 @@ describe("TestConnectionPage", () => {
     stubFetch({ "/test-connection/readers": () => json({ readers: READERS }) })
     renderWithProviders(<TestConnectionPage />, { preloadedState: loggedIn })
 
-    const search = await screen.findByLabelText(
-      /any reader that can be tested \(2\)/,
-    )
-    fireEvent.change(search, { target: { value: "MQTTReader" } })
+    const picker = await screen.findByRole<HTMLSelectElement>("combobox", {
+      name: "Other",
+    })
+    expect(Array.from(picker.options).map(o => o.textContent)).toEqual([
+      "Choose a reader…",
+      "MQTTReader",
+      "UDPReader",
+    ])
+    fireEvent.change(picker, { target: { value: "MQTTReader" } })
 
     expect(yamlEditor().value).toBe(
       [
@@ -134,14 +139,11 @@ describe("TestConnectionPage", () => {
         "  # qos: 0",
       ].join("\n"),
     )
-    // Shown under the search box (the datalist option carries it too)
-    expect(
-      screen.getByText("Read messages from an MQTT broker.", { selector: "p" }),
-    ).toBeInTheDocument()
-    // The quick picks are still there
-    expect(
-      screen.getByRole("button", { name: "Serial Port" }),
-    ).toBeInTheDocument()
+
+    // A quick pick still works, and clears the dropdown
+    fireEvent.click(screen.getByRole("button", { name: "Serial Port" }))
+    expect(picker.value).toBe("")
+    expect(yamlEditor().value).toContain("class: SerialReader")
   })
 
   it("falls back to the quick picks without the readers endpoint", async () => {
@@ -161,7 +163,7 @@ describe("TestConnectionPage", () => {
     })
 
     expect(
-      screen.queryByLabelText(/any reader that can be tested/),
+      screen.queryByRole("combobox", { name: "Other" }),
     ).not.toBeInTheDocument()
     for (const name of ["Serial Port", "UDP Port", "CDS Key"]) {
       expect(screen.getByRole("button", { name })).toBeInTheDocument()
