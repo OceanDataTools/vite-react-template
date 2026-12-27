@@ -4,8 +4,18 @@ import { useAppSelector } from "../app/hooks"
 import type { RootState } from "../app/store"
 import { AppConfig } from "../config"
 import { useAuthFetch } from "../hooks/useAuthFetch"
-import { dump as yamlDump } from "js-yaml"
+import type { ReaderInfo } from "../features/openrvdas/testConnection"
+import {
+  configReaders,
+  importedReaderYaml,
+  readerYaml,
+  statusKind,
+  statusText,
+} from "../features/openrvdas/testConnection"
 
+// Quick picks for the most common readers. The full list of readers that
+// can be tested comes from the backend (GET /test-connection/readers); if
+// it isn't available (an older backend), these are all the page offers.
 const TEMPLATES: Record<string, string> = {
   "Serial Port": `class: SerialReader
 kwargs:
@@ -27,7 +37,7 @@ kwargs:
 
 type LogEntry = {
   id: number
-  kind: "record" | "status" | "error"
+  kind: "record" | "status" | "warning" | "error"
   text: string
   ts: string
 }
@@ -84,6 +94,32 @@ export const TestConnectionPage = (): JSX.Element => {
   >(null)
   const [importReaders, setImportReaders] = useState<ImportReader[]>([])
 
+  // The readers the backend can test, or null if it can't say (an older
+  // backend, or the request failed): then only the quick picks are offered
+  const [readers, setReaders] = useState<ReaderInfo[] | null>(null)
+  const [readerSearch, setReaderSearch] = useState("")
+
+  useEffect(() => {
+    let cancelled = false
+    authFetch("/test-connection/readers")
+      .then(r =>
+        r.ok
+          ? (r.json() as Promise<{ readers: ReaderInfo[] }>)
+          : Promise.reject(new Error(String(r.status))),
+      )
+      .then(d => {
+        if (!cancelled) setReaders(d.readers)
+      })
+      .catch(() => {
+        if (!cancelled) setReaders(null)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [authFetch])
+
+  const pickedReader = readers?.find(r => r.class === readerSearch) ?? null
+
   useEffect(() => {
     const el = logScrollRef.current
     if (el) el.scrollTop = el.scrollHeight
@@ -96,6 +132,7 @@ export const TestConnectionPage = (): JSX.Element => {
 
   const selectTemplate = (name: string) => {
     setActiveTemplate(name)
+    setReaderSearch("")
     setConfigYaml(TEMPLATES[name])
     localStorage.setItem("testConnection.activeTemplate", name)
     localStorage.setItem("testConnection.configYaml", TEMPLATES[name])
@@ -120,8 +157,19 @@ export const TestConnectionPage = (): JSX.Element => {
       })
   }
 
+  const pickReader = (name: string) => {
+    setReaderSearch(name)
+    const reader = readers?.find(r => r.class === name)
+    if (!reader) return
+    const yaml = readerYaml(reader)
+    setActiveTemplate(name)
+    setConfigYaml(yaml)
+    localStorage.setItem("testConnection.activeTemplate", name)
+    localStorage.setItem("testConnection.configYaml", yaml)
+  }
+
   const applyReader = (reader: ImportReader) => {
-    const yaml = yamlDump(reader).trimEnd()
+    const yaml = importedReaderYaml(reader)
     setConfigYaml(yaml)
     setActiveTemplate("")
     localStorage.setItem("testConnection.configYaml", yaml)
@@ -139,21 +187,18 @@ export const TestConnectionPage = (): JSX.Element => {
           string,
           unknown
         >
-        const readers = Array.isArray(parsed.readers)
-          ? (parsed.readers as ImportReader[])
-          : []
-        if (readers.length === 0) {
+        // One reader or a list; module: and nested readers are kept, and
+        // what Test Connection refuses (transforms, writers, mirror_to) is
+        // removed with a note
+        const configReaderList = configReaders(parsed)
+        if (configReaderList.length === 0) {
           setImportError(`No readers found in "${configId}"`)
+        } else if (configReaderList.length === 1) {
+          applyReader(configReaderList[0])
         } else {
-          setConfigYaml(yamlDump(readers[0]).trimEnd())
-          setActiveTemplate("")
-          if (readers.length === 1) {
-            importRef.current?.close()
-          } else {
-            setImportSelectedConfig(configId)
-            setImportReaders(readers)
-            setImportStep("reader")
-          }
+          setImportSelectedConfig(configId)
+          setImportReaders(configReaderList)
+          setImportStep("reader")
         }
       })
       .catch(() => {
@@ -198,11 +243,18 @@ export const TestConnectionPage = (): JSX.Element => {
           if (msg.type === "record") {
             appendEntry("record", msg.data ?? "")
           } else if (msg.type === "status") {
-            appendEntry("status", msg.message ?? "")
-            if (msg.message === "stopped") {
+            const message = msg.message ?? ""
+            const kind = statusKind(message)
+            appendEntry(
+              kind === "warning" ? "warning" : "status",
+              statusText(message),
+            )
+            // "eof": the reader has no more data, and the backend follows
+            // it with "stopped", which is always last
+            if (kind === "end") {
               stoppedRef.current = true
               setRunning(false)
-              wsRef.current = null
+              if (message === "stopped") wsRef.current = null
             }
           } else if (msg.type === "error") {
             appendEntry("error", msg.message ?? "Unknown error")
@@ -240,7 +292,13 @@ export const TestConnectionPage = (): JSX.Element => {
   )
 
   const kindClass = (kind: LogEntry["kind"]) =>
-    kind === "error" ? "text-error" : kind === "status" ? "text-info" : ""
+    kind === "error"
+      ? "text-error"
+      : kind === "warning"
+        ? "text-warning"
+        : kind === "status"
+          ? "text-info"
+          : ""
 
   return (
     <div className="p-4 md:p-6 max-w-5xl mx-auto space-y-4 w-full">
@@ -276,6 +334,38 @@ export const TestConnectionPage = (): JSX.Element => {
                 Import from config…
               </button>
             </div>
+            {readers && readers.length > 0 && (
+              <div className="mt-3">
+                <label className="label" htmlFor="test-connection-reader">
+                  <span className="label-text text-sm">
+                    Or any reader that can be tested ({readers.length})
+                  </span>
+                </label>
+                <input
+                  id="test-connection-reader"
+                  className="input input-bordered input-sm w-full max-w-md font-mono"
+                  list="test-connection-readers"
+                  placeholder="Search readers, e.g. MQTTReader"
+                  value={readerSearch}
+                  onChange={e => {
+                    pickReader(e.target.value)
+                  }}
+                  disabled={running}
+                />
+                <datalist id="test-connection-readers">
+                  {readers.map(r => (
+                    <option key={r.class} value={r.class}>
+                      {r.summary}
+                    </option>
+                  ))}
+                </datalist>
+                {pickedReader?.summary && (
+                  <p className="text-xs opacity-70 mt-1">
+                    {pickedReader.summary}
+                  </p>
+                )}
+              </div>
+            )}
           </div>
 
           {/* YAML editor */}
@@ -298,6 +388,12 @@ export const TestConnectionPage = (): JSX.Element => {
               disabled={running}
               spellCheck={false}
             />
+            <p className="text-xs opacity-60 mt-1">
+              A reader from <code>local/</code> or <code>contrib/</code> can be
+              tested by adding <code>module: local.path.to.module</code>, if its
+              class declares <code>TEST_CONNECTION_OK = True</code>. Transforms
+              and writers aren't run here.
+            </p>
           </div>
 
           {/* Controls */}
