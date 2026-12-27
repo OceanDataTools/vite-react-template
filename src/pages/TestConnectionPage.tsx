@@ -97,7 +97,7 @@ export const TestConnectionPage = (): JSX.Element => {
   // The readers the backend can test, or null if it can't say (an older
   // backend, or the request failed): then only the quick picks are offered
   const [readers, setReaders] = useState<ReaderInfo[] | null>(null)
-  const [readerSearch, setReaderSearch] = useState("")
+  const [selectedReader, setSelectedReader] = useState("")
 
   useEffect(() => {
     let cancelled = false
@@ -118,8 +118,6 @@ export const TestConnectionPage = (): JSX.Element => {
     }
   }, [authFetch])
 
-  const pickedReader = readers?.find(r => r.class === readerSearch) ?? null
-
   useEffect(() => {
     const el = logScrollRef.current
     if (el) el.scrollTop = el.scrollHeight
@@ -132,7 +130,7 @@ export const TestConnectionPage = (): JSX.Element => {
 
   const selectTemplate = (name: string) => {
     setActiveTemplate(name)
-    setReaderSearch("")
+    setSelectedReader("")
     setConfigYaml(TEMPLATES[name])
     localStorage.setItem("testConnection.activeTemplate", name)
     localStorage.setItem("testConnection.configYaml", TEMPLATES[name])
@@ -158,7 +156,7 @@ export const TestConnectionPage = (): JSX.Element => {
   }
 
   const pickReader = (name: string) => {
-    setReaderSearch(name)
+    setSelectedReader(name)
     const reader = readers?.find(r => r.class === name)
     if (!reader) return
     const yaml = readerYaml(reader)
@@ -333,39 +331,33 @@ export const TestConnectionPage = (): JSX.Element => {
               >
                 Import from config…
               </button>
+              {readers && readers.length > 0 && (
+                <div className="flex items-center gap-2">
+                  <label
+                    className="text-xs font-semibold"
+                    htmlFor="test-connection-reader"
+                  >
+                    Other
+                  </label>
+                  <select
+                    id="test-connection-reader"
+                    className="select select-bordered select-sm w-auto font-mono"
+                    value={selectedReader}
+                    onChange={e => {
+                      pickReader(e.target.value)
+                    }}
+                    disabled={running}
+                  >
+                    <option value="">Choose a reader…</option>
+                    {readers.map(r => (
+                      <option key={r.class} value={r.class}>
+                        {r.class}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
             </div>
-            {readers && readers.length > 0 && (
-              <div className="mt-3">
-                <label className="label" htmlFor="test-connection-reader">
-                  <span className="label-text text-sm">
-                    Or any reader that can be tested ({readers.length})
-                  </span>
-                </label>
-                <input
-                  id="test-connection-reader"
-                  className="input input-bordered input-sm w-full max-w-md font-mono"
-                  list="test-connection-readers"
-                  placeholder="Search readers, e.g. MQTTReader"
-                  value={readerSearch}
-                  onChange={e => {
-                    pickReader(e.target.value)
-                  }}
-                  disabled={running}
-                />
-                <datalist id="test-connection-readers">
-                  {readers.map(r => (
-                    <option key={r.class} value={r.class}>
-                      {r.summary}
-                    </option>
-                  ))}
-                </datalist>
-                {pickedReader?.summary && (
-                  <p className="text-xs opacity-70 mt-1">
-                    {pickedReader.summary}
-                  </p>
-                )}
-              </div>
-            )}
           </div>
 
           {/* YAML editor */}
@@ -388,12 +380,6 @@ export const TestConnectionPage = (): JSX.Element => {
               disabled={running}
               spellCheck={false}
             />
-            <p className="text-xs opacity-60 mt-1">
-              A reader from <code>local/</code> or <code>contrib/</code> can be
-              tested by adding <code>module: local.path.to.module</code>, if its
-              class declares <code>TEST_CONNECTION_OK = True</code>. Transforms
-              and writers aren't run here.
-            </p>
           </div>
 
           {/* Controls */}
