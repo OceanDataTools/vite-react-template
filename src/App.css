@@ -49,6 +49,14 @@ html {
   exclude: rootscrollgutter;
 }
 
+/* daisyUI's built-in dark theme, with small elements (badges, checkboxes,
+   toggles, range sliders) rounded like buttons. Values not set here are
+   the built-in theme's. */
+@plugin "daisyui/theme" {
+  name: "dark";
+  --radius-selector: 0.25rem;
+}
+
 /*actually a modified version of the cmyk theme*/
 @plugin "daisyui/theme" {
   name: "light";
@@ -75,7 +83,7 @@ html {
   --color-warning-content: oklch(14.247% 0.031 52.023);
   --color-error: oklch(62.013% 0.208 28.717);
   --color-error-content: oklch(12.402% 0.041 28.717);
-  --radius-selector: 0.5rem;
+  --radius-selector: 0.25rem; /* badges, checkboxes, toggles: as buttons */
   --radius-field: 0.25rem;
   --radius-box: 0;
   --size-selector: 0.25rem;
