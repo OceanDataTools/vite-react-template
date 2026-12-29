@@ -325,7 +325,9 @@ export const Dashboard = (): JSX.Element => {
                 // change can happen; the active one stays coloured then too
                 // (logged out, or a change in progress), because which mode
                 // is active is still true. Only a lost backend connection
-                // greys it, since the state shown may then be stale.
+                // greys it, since the state shown may then be stale. (Not
+                // aria-disabled either: daisyUI greys that like disabled.
+                // aria-pressed and the title still say what it is.)
                 const offMode = mode.active
                   ? loggersOffMode(loggers, mode).length
                   : 0
@@ -344,7 +346,6 @@ export const Dashboard = (): JSX.Element => {
                         : "btn-ghost border border-base-300 hover:border-primary"
                     } ${alreadyActive || inert ? "cursor-default" : ""}`}
                     disabled={cannotChange && !inert}
-                    aria-disabled={inert || undefined}
                     onClick={() => {
                       if (cannotChange || alreadyActive) return
                       dispatch(optimisticallyActivateMode(mode.id))
