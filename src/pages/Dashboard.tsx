@@ -24,10 +24,10 @@ import { ConfigFileBrowser } from "../components/ConfigFileBrowser"
 import { DataActivity } from "../components/DataActivity"
 import { LogPanel } from "../components/LogPanel"
 import { LoggerDetailModal } from "../components/LoggerDetailModal"
+import { ConfirmChangeModal } from "../components/ConfirmChangeModal"
 import { dump as yamlDump } from "js-yaml"
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
 import {
-  faCircleInfo,
   faTriangleExclamation,
   faArrowUpRightFromSquare,
   faFileCircleExclamation,
@@ -109,6 +109,36 @@ export const Dashboard = (): JSX.Element => {
   const [previewError, setPreviewError] = useState<string | null>(null)
   const [previewCanGoBack, setPreviewCanGoBack] = useState(true)
   const [fileChangedChecking, setFileChangedChecking] = useState(false)
+  // Whether the Load dialog is open. Its file browser is mounted only while
+  // it is, so each opening lists the files afresh, with the current login.
+  // Mounted from page load, it fetched before the session was restored,
+  // got 401 "No authentication provided", and kept showing it.
+  const [loadOpen, setLoadOpen] = useState(false)
+  // A config or mode change waiting to be confirmed. The dropdown and the
+  // mode buttons ask first: a mis-click, or an arrow key on a focused
+  // dropdown, would otherwise change what the loggers run at once.
+  const [pendingChange, setPendingChange] = useState<
+    | { kind: "config"; loggerId: string; configId: string }
+    | { kind: "mode"; modeId: string }
+    | null
+  >(null)
+  const confirmChange = () => {
+    const change = pendingChange
+    setPendingChange(null)
+    if (!change || activating) return
+    if (change.kind === "config") {
+      dispatch(
+        optimisticallyActivateConfig({
+          loggerId: change.loggerId,
+          configId: change.configId,
+        }),
+      )
+      void dispatch(activateConfigThunk(change.configId))
+    } else {
+      dispatch(optimisticallyActivateMode(change.modeId))
+      void dispatch(activateModeThunk(change.modeId))
+    }
+  }
 
   const openLoadModal = () => {
     setSelectedFile(null)
@@ -117,6 +147,7 @@ export const Dashboard = (): JSX.Element => {
     setPreviewError(null)
     setPreviewCanGoBack(true)
     void dispatch(clearLoadConfigError())
+    setLoadOpen(true)
     dialogRef.current?.showModal()
   }
 
@@ -158,6 +189,7 @@ export const Dashboard = (): JSX.Element => {
         setPreviewCanGoBack(false)
         setPreviewError(null)
         void dispatch(clearLoadConfigError())
+        setLoadOpen(true)
         dialogRef.current?.showModal()
       }
     } else {
@@ -167,6 +199,7 @@ export const Dashboard = (): JSX.Element => {
       )
       setPreviewStep("select")
       void dispatch(clearLoadConfigError())
+      setLoadOpen(true)
       dialogRef.current?.showModal()
     }
   }
@@ -247,28 +280,34 @@ export const Dashboard = (): JSX.Element => {
               </span>
               <span className="flex items-center gap-2">
                 <span className="opacity-50 mr-1">Config</span>
-                <span className="font-mono">
-                  {cruise.config_filename
-                    ? (() => {
-                        const parts = cruise.config_filename.split("/")
-                        const idx = parts.findIndex(
-                          p => p === "local" || p === "test",
-                        )
-                        return idx >= 0
-                          ? parts.slice(idx).join("/")
-                          : cruise.config_filename
-                      })()
-                    : "—"}
-                </span>
-                {cruise.config_filename && isAuthenticated && (
-                  <button
-                    className="btn btn-ghost btn-xs opacity-40 hover:opacity-100 p-0 min-h-0 h-auto"
-                    onClick={() => void openCruiseConfigView()}
-                    title="View processed config"
-                  >
-                    <FontAwesomeIcon icon={faCircleInfo} size="lg" />
-                  </button>
-                )}
+                {(() => {
+                  // The file's name opens the processed config, as a
+                  // logger's name opens its detail. Plain text when
+                  // logged out, since viewing it needs a login.
+                  if (!cruise.config_filename) {
+                    return <span className="font-mono">—</span>
+                  }
+                  const parts = cruise.config_filename.split("/")
+                  const idx = parts.findIndex(
+                    p => p === "local" || p === "test",
+                  )
+                  const shown =
+                    idx >= 0
+                      ? parts.slice(idx).join("/")
+                      : cruise.config_filename
+                  return isAuthenticated ? (
+                    <button
+                      type="button"
+                      className="cursor-pointer hover:font-bold font-mono"
+                      onClick={() => void openCruiseConfigView()}
+                      title="View processed config"
+                    >
+                      {shown}
+                    </button>
+                  ) : (
+                    <span className="font-mono">{shown}</span>
+                  )
+                })()}
                 {configFileChanged && (
                   <button
                     className="badge badge-warning badge-sm gap-1 cursor-pointer hover:badge-success disabled:opacity-50 disabled:cursor-not-allowed"
@@ -348,8 +387,7 @@ export const Dashboard = (): JSX.Element => {
                     disabled={cannotChange && !inert}
                     onClick={() => {
                       if (cannotChange || alreadyActive) return
-                      dispatch(optimisticallyActivateMode(mode.id))
-                      void dispatch(activateModeThunk(mode.id))
+                      setPendingChange({ kind: "mode", modeId: mode.id })
                     }}
                     title={
                       !isAuthenticated
@@ -450,11 +488,10 @@ export const Dashboard = (): JSX.Element => {
                           <td className="font-mono text-sm">
                             <div className="flex items-center gap-1.5">
                               {(() => {
-                                // One button for the logger's detail: a
-                                // warning triangle when its last message was
-                                // a warning or worse, otherwise a muted info
-                                // icon. Font Awesome 7 icons are fixed-width,
-                                // so names line up whichever shows.
+                                // The logger's name opens its detail. A
+                                // warning triangle follows it when its last
+                                // message was a warning or worse; otherwise
+                                // the name stands alone.
                                 const lvl = loggerLastLevel[logger.id] as
                                   (typeof loggerLastLevel)[string] | undefined
                                 const hasWarning =
@@ -462,11 +499,8 @@ export const Dashboard = (): JSX.Element => {
                                 const isError = hasWarning && lvl.levelno >= 40
                                 return (
                                   <button
-                                    className={`btn btn-ghost btn-xs p-0 min-h-0 h-auto ${
-                                      hasWarning
-                                        ? ""
-                                        : "opacity-40 hover:opacity-100"
-                                    }`}
+                                    type="button"
+                                    className="cursor-pointer hover:font-bold font-mono inline-flex items-center gap-1.5"
                                     onClick={() => {
                                       setDetailLogger(logger.id)
                                     }}
@@ -475,27 +509,22 @@ export const Dashboard = (): JSX.Element => {
                                         ? `Last message: ${lvl.levelname} — click to view recent logs`
                                         : "View logger detail"
                                     }
-                                    aria-label={`${logger.id} detail`}
                                   >
-                                    <FontAwesomeIcon
-                                      icon={
-                                        hasWarning
-                                          ? faTriangleExclamation
-                                          : faCircleInfo
-                                      }
-                                      size="lg"
-                                      className={
-                                        isError
-                                          ? "text-error"
-                                          : hasWarning
-                                            ? "text-warning"
-                                            : ""
-                                      }
-                                    />
+                                    {logger.id}
+                                    {hasWarning && (
+                                      <FontAwesomeIcon
+                                        icon={faTriangleExclamation}
+                                        size="lg"
+                                        className={
+                                          isError
+                                            ? "text-error"
+                                            : "text-warning"
+                                        }
+                                      />
+                                    )}
                                   </button>
                                 )
                               })()}
-                              {logger.id}
                               <DataActivity
                                 entry={cdsEntry}
                                 fresh={statusIsFresh}
@@ -515,15 +544,14 @@ export const Dashboard = (): JSX.Element => {
                                   disabled={!backendConnected || activating}
                                   onChange={e => {
                                     if (activating) return
-                                    dispatch(
-                                      optimisticallyActivateConfig({
-                                        loggerId: logger.id,
-                                        configId: e.target.value,
-                                      }),
-                                    )
-                                    void dispatch(
-                                      activateConfigThunk(e.target.value),
-                                    )
+                                    // The select stays on the running config
+                                    // (its value is active_config) until the
+                                    // change is confirmed.
+                                    setPendingChange({
+                                      kind: "config",
+                                      loggerId: logger.id,
+                                      configId: e.target.value,
+                                    })
                                   }}
                                 >
                                   {logger.configs.map(configId => (
@@ -564,7 +592,13 @@ export const Dashboard = (): JSX.Element => {
       <LogPanel />
 
       {/* Load Config Modal */}
-      <dialog ref={dialogRef} className="modal">
+      <dialog
+        ref={dialogRef}
+        className="modal"
+        onClose={() => {
+          setLoadOpen(false)
+        }}
+      >
         <div
           className={`modal-box flex flex-col ${previewStep === "preview" ? "max-w-3xl max-h-[85vh]" : ""}`}
         >
@@ -573,12 +607,12 @@ export const Dashboard = (): JSX.Element => {
             <>
               <h3 className="font-bold text-lg mb-4">Load Configuration</h3>
               <div className="space-y-4">
-                {
+                {loadOpen && (
                   <ConfigFileBrowser
                     selected={selectedFile}
                     onSelect={setSelectedFile}
                   />
-                }
+                )}
                 {previewError && (
                   <div role="alert" className="alert alert-error text-sm py-2">
                     <span>{previewError}</span>
@@ -710,6 +744,84 @@ export const Dashboard = (): JSX.Element => {
           <button>close</button>
         </form>
       </dialog>
+
+      {(() => {
+        if (!pendingChange) return null
+        if (pendingChange.kind === "config") {
+          const logger = loggers.find(l => l.id === pendingChange.loggerId)
+          const modeConfig = logger ? modeConfigFor(logger, activeMode) : null
+          return (
+            <ConfirmChangeModal
+              isOpen
+              title="Change config"
+              confirmLabel="Switch"
+              onConfirm={confirmChange}
+              onCancel={() => {
+                setPendingChange(null)
+              }}
+            >
+              <p>
+                Switch{" "}
+                <span className="font-mono font-semibold">
+                  {pendingChange.loggerId}
+                </span>{" "}
+                from{" "}
+                <span className="font-mono font-semibold">
+                  {logger?.active_config ?? "none"}
+                </span>{" "}
+                to{" "}
+                <span className="font-mono font-semibold">
+                  {pendingChange.configId}
+                </span>
+                ?
+              </p>
+              {activeMode &&
+                modeConfig !== null &&
+                pendingChange.configId !== modeConfig && (
+                  <p className="text-warning text-sm">
+                    <span className="font-mono">{pendingChange.configId}</span>{" "}
+                    isn't the {activeMode.id} mode default.
+                  </p>
+                )}
+            </ConfirmChangeModal>
+          )
+        }
+        const mode = modes.find(m => m.id === pendingChange.modeId)
+        const changing = mode ? loggersOffMode(loggers, mode).length : 0
+        const plural = changing === 1 ? "" : "s"
+        const isReset = mode?.active ?? false
+        return (
+          <ConfirmChangeModal
+            isOpen
+            title={isReset ? "Reset loggers" : "Change mode"}
+            confirmLabel={isReset ? "Reset" : "Switch"}
+            onConfirm={confirmChange}
+            onCancel={() => {
+              setPendingChange(null)
+            }}
+          >
+            <p>
+              {isReset ? (
+                <>
+                  Reset {changing} logger{plural} to the{" "}
+                  <span className="font-mono font-semibold">
+                    {pendingChange.modeId}
+                  </span>{" "}
+                  configs?
+                </>
+              ) : (
+                <>
+                  Switch to mode{" "}
+                  <span className="font-mono font-semibold">
+                    {pendingChange.modeId}
+                  </span>
+                  ? This changes the config of {changing} logger{plural}.
+                </>
+              )}
+            </p>
+          </ConfirmChangeModal>
+        )
+      })()}
 
       <LoggerDetailModal
         loggerId={detailLogger}

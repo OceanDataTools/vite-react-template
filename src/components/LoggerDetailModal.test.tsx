@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from "@testing-library/react"
+import { fireEvent, screen, waitFor, within } from "@testing-library/react"
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 import { makeStore } from "../app/store"
 import type { Logger, Mode } from "../features/openrvdas/openrvdasThunks"
@@ -127,5 +127,90 @@ describe("LoggerDetailModal config tabs", () => {
     const active = within(tab("gyr1-net")).getByText("Active")
     expect(active).toHaveClass("badge-primary")
     expect(active).not.toHaveAttribute("title")
+  })
+})
+
+// A backend for applying configs: config text by name, the activate
+// request (failing if `fail`), and the modes and loggers fetched after it,
+// with the applied config now active.
+const applyBackend = (fail = false) => {
+  let active = "gyr1-net"
+  return vi.fn((url: string, init?: RequestInit) => {
+    const path = new URL(url).pathname.replace(/^\/api\/v1/, "")
+    const json = (body: unknown, status = 200) =>
+      Promise.resolve(new Response(JSON.stringify(body), { status }))
+    const activate = /^\/configs\/(.+)\/activate$/.exec(path)
+    if (activate && init?.method === "POST") {
+      if (fail) return json({ detail: "nope" }, 500)
+      active = decodeURIComponent(activate[1])
+      return json({})
+    }
+    if (path === "/loggers/") return json([logger(active)])
+    if (path === "/modes/") return json([underway])
+    return configResponse(url)
+  })
+}
+
+const renderForApply = (loggedIn: boolean, fail = false) => {
+  const backend = applyBackend(fail)
+  vi.stubGlobal("fetch", backend)
+  const initial = makeStore().getState()
+  renderWithProviders(<LoggerDetailModal loggerId="gyr1" onClose={vi.fn()} />, {
+    preloadedState: {
+      auth: { ...initial.auth, token: loggedIn ? "token" : null },
+      openrvdas: {
+        ...initial.openrvdas,
+        loggers: [logger("gyr1-net")],
+        modes: [underway],
+        wsStatus: "connected",
+      },
+    },
+  })
+  return backend
+}
+
+const applyButton = () => screen.queryByRole("button", { name: /^Apply/ })
+
+describe("LoggerDetailModal Apply button", () => {
+  it("isn't offered for the active config", () => {
+    renderForApply(true)
+    expect(applyButton()).not.toBeInTheDocument()
+  })
+
+  it("isn't offered when logged out", () => {
+    renderForApply(false)
+    fireEvent.click(tab("gyr1-off"))
+    expect(applyButton()).not.toBeInTheDocument()
+  })
+
+  it("applies the config shown, which then becomes active", async () => {
+    const backend = renderForApply(true)
+    fireEvent.click(tab("gyr1-off"))
+    const button = screen.getByRole("button", { name: "Apply gyr1-off" })
+
+    fireEvent.click(button)
+
+    const activateCalls = backend.mock.calls.filter(([url]) =>
+      url.includes("/activate"),
+    )
+    expect(activateCalls).toHaveLength(1)
+    expect(activateCalls[0][0]).toMatch(/\/configs\/gyr1-off\/activate$/)
+    expect(within(tab("gyr1-off")).getByText("Active")).toBeInTheDocument()
+    await waitFor(
+      () => {
+        expect(applyButton()).not.toBeInTheDocument()
+      },
+      { timeout: 3000 },
+    )
+  })
+
+  it("shows the error in the modal when applying fails", async () => {
+    renderForApply(true, true)
+    fireEvent.click(tab("gyr1-off"))
+    fireEvent.click(screen.getByRole("button", { name: "Apply gyr1-off" }))
+
+    expect(
+      await screen.findByText("Failed to activate config"),
+    ).toBeInTheDocument()
   })
 })

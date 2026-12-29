@@ -1,6 +1,6 @@
 import type { JSX } from "react"
 import { useRef, useState, useEffect } from "react"
-import { useAppSelector } from "../app/hooks"
+import { useAppDispatch, useAppSelector } from "../app/hooks"
 import type { RootState } from "../app/store"
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
 import { faCopy, faCheck } from "@fortawesome/free-solid-svg-icons"
@@ -10,6 +10,8 @@ import { useAuthFetch } from "../hooks/useAuthFetch"
 import { modeConfigFor } from "../features/openrvdas/modeConfig"
 import { loggerStatusDisplay } from "../features/openrvdas/loggerStatus"
 import { activityOf, DataActivity, formatAge } from "./DataActivity"
+import { optimisticallyActivateConfig } from "../features/openrvdas/openrvdasSlice"
+import { activateConfigThunk } from "../features/openrvdas/openrvdasThunks"
 
 type Props = {
   loggerId: string | null
@@ -27,7 +29,14 @@ export function LoggerDetailModal({ loggerId, onClose }: Props): JSX.Element {
     onCloseRef.current = onClose
   })
 
+  const dispatch = useAppDispatch()
   const loggers = useAppSelector((s: RootState) => s.openrvdas.loggers)
+  const isAuthenticated = useAppSelector((s: RootState) => !!s.auth.token)
+  const wsStatus = useAppSelector((s: RootState) => s.openrvdas.wsStatus)
+  const activating = useAppSelector(
+    (s: RootState) => s.openrvdas.activatingCount > 0,
+  )
+  const backendConnected = wsStatus === "connected" || wsStatus === "degraded"
   const modes = useAppSelector((s: RootState) => s.openrvdas.modes)
   const loggerStatuses = useAppSelector(
     (s: RootState) => s.openrvdas.loggerStatuses,
@@ -47,6 +56,13 @@ export function LoggerDetailModal({ loggerId, onClose }: Props): JSX.Element {
     json: string
   } | null>(null)
   const [copiedFor, setCopiedFor] = useState<string | null>(null)
+  // The config this modal is applying, and the last failure, each keyed by
+  // logger and config so neither carries over to another one.
+  const [applying, setApplying] = useState<string | null>(null)
+  const [applyError, setApplyError] = useState<{
+    key: string
+    message: string
+  } | null>(null)
   // The config the user clicked to view, if any; otherwise the Config section
   // shows the active config. Keyed by logger, so it doesn't carry over.
   const [viewed, setViewed] = useState<{
@@ -65,6 +81,7 @@ export function LoggerDetailModal({ loggerId, onClose }: Props): JSX.Element {
       // and go back to showing the active config.
       setFetchedConfig(null)
       setViewed(null)
+      setApplyError(null)
       onCloseRef.current()
     }
     dialog.addEventListener("close", handler)
@@ -122,6 +139,27 @@ export function LoggerDetailModal({ loggerId, onClose }: Props): JSX.Element {
     configKey !== null && fetchedConfig?.key === configKey
       ? fetchedConfig.json
       : null
+  // Apply the config shown, as the Dashboard's config dropdown does: the
+  // same optimistic update and request, with no confirmation step.
+  const applyKey = configKey
+  const applyShown = () => {
+    if (!loggerId || !shownConfig || !applyKey || activating) return
+    setApplying(applyKey)
+    setApplyError(null)
+    dispatch(optimisticallyActivateConfig({ loggerId, configId: shownConfig }))
+    void dispatch(activateConfigThunk(shownConfig)).then(result => {
+      setApplying(null)
+      if (activateConfigThunk.rejected.match(result)) {
+        setApplyError({
+          key: applyKey,
+          message: result.error.message ?? "Failed to activate config",
+        })
+      }
+    })
+  }
+  const isApplying = configKey !== null && applying === configKey
+  const applyFailed = applyError?.key === configKey ? applyError.message : null
+
   // Which copy button last succeeded: "config:<logger>" or "logs:<logger>".
   const configCopied = loggerId !== null && copiedFor === `config:${loggerId}`
   const logsCopied = loggerId !== null && copiedFor === `logs:${loggerId}`
@@ -373,10 +411,32 @@ export function LoggerDetailModal({ loggerId, onClose }: Props): JSX.Element {
             </div>
           </>
         )}
-        <div className="modal-action mt-3 shrink-0">
+        <div className="modal-action mt-3 shrink-0 items-center">
+          {applyFailed && (
+            <span className="text-error text-sm mr-auto">{applyFailed}</span>
+          )}
           <form method="dialog">
             <button className="btn btn-sm">Close</button>
           </form>
+          {/* Shown, when logged in, for a config the logger isn't running;
+              kept while applying so its spinner stays in view after the
+              optimistic update makes the config active. */}
+          {isAuthenticated &&
+            logger &&
+            shownConfig &&
+            (shownConfig !== logger.active_config || isApplying) && (
+              <button
+                type="button"
+                className="btn btn-primary btn-sm font-mono"
+                disabled={!backendConnected || activating}
+                onClick={applyShown}
+              >
+                {isApplying && (
+                  <span className="loading loading-spinner loading-xs" />
+                )}
+                <span className="font-sans">Apply</span> {shownConfig}
+              </button>
+            )}
         </div>
       </div>
       <form method="dialog" className="modal-backdrop">

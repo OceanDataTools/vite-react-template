@@ -46,7 +46,7 @@ describe("ConfigFileBrowser", () => {
     )
     fireEvent.click(await screen.findByText("sub"))
     // Back to the root before "sub" has answered.
-    fireEvent.click(screen.getByRole("button", { name: "/" }))
+    fireEvent.click(screen.getByRole("button", { name: "openrvdas" }))
     expect(await screen.findByText("root.yaml")).toBeInTheDocument()
 
     await act(async () => {
@@ -56,5 +56,48 @@ describe("ConfigFileBrowser", () => {
 
     expect(screen.getByText("root.yaml")).toBeInTheDocument()
     expect(screen.queryByText("sub.yaml")).not.toBeInTheDocument()
+  })
+})
+
+describe("ConfigFileBrowser breadcrumb", () => {
+  const listingFor = (url: string) =>
+    Promise.resolve(
+      listing(new URL(url).searchParams.get("path") === "sub" ? SUB : ROOT),
+    )
+
+  it("starts at a named root, shown as the current folder", async () => {
+    vi.stubGlobal("fetch", vi.fn(listingFor))
+    renderWithProviders(
+      <ConfigFileBrowser selected={null} onSelect={vi.fn()} />,
+    )
+    await screen.findByText("root.yaml")
+
+    const crumbs = screen.getByRole("navigation", { name: "Folder" })
+    expect(crumbs).toHaveTextContent(/^openrvdas$/)
+    expect(screen.getByText("openrvdas")).toHaveAttribute(
+      "aria-current",
+      "page",
+    )
+    expect(
+      screen.queryByRole("button", { name: "openrvdas" }),
+    ).not.toBeInTheDocument()
+  })
+
+  it("links every level but the current one, with / only between them", async () => {
+    vi.stubGlobal("fetch", vi.fn(listingFor))
+    renderWithProviders(
+      <ConfigFileBrowser selected={null} onSelect={vi.fn()} />,
+    )
+    fireEvent.click(await screen.findByText("sub"))
+    await screen.findByText("sub.yaml")
+
+    const crumbs = screen.getByRole("navigation", { name: "Folder" })
+    expect(crumbs).toHaveTextContent(/^openrvdas\s*\/\s*sub$/)
+    expect(
+      screen.getByText("sub", { selector: "[aria-current]" }),
+    ).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole("button", { name: "openrvdas" }))
+    expect(await screen.findByText("root.yaml")).toBeInTheDocument()
   })
 })
