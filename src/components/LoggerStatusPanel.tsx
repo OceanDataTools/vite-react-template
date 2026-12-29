@@ -11,6 +11,7 @@ import {
   faCompress,
   faArrowUpRightFromSquare,
   faTriangleExclamation,
+  faCircleInfo,
 } from "@fortawesome/free-solid-svg-icons"
 import { DataActivity } from "./DataActivity"
 import { LoggerDetailModal } from "./LoggerDetailModal"
@@ -110,7 +111,8 @@ export function LoggerStatusPanel({
                   const t = (tileRem - 7) / 15
                   const nameFontSize = `${(0.65 + t * 0.55).toFixed(2)}rem`
                   const configFontSize = `${(0.55 + t * 0.35).toFixed(2)}rem`
-                  const iconFontSize = `${(0.6 + t * 0.5).toFixed(2)}rem`
+                  // 1.25 x the name, as Font Awesome's "lg" on the Dashboard
+                  const iconFontSize = `${((0.65 + t * 0.55) * 1.25).toFixed(2)}rem`
                   const dotSize = `${(0.4 + t * 0.3).toFixed(2)}rem`
                   const badgeSizeClass =
                     tileRem < 10
@@ -142,13 +144,23 @@ export function LoggerStatusPanel({
                         }}
                       >
                         <div className="flex items-center gap-2 min-w-0">
-                          {hasWarning && (
-                            <FontAwesomeIcon
-                              icon={faTriangleExclamation}
-                              style={{ fontSize: iconFontSize }}
-                              className={`shrink-0 ${isError ? "text-error" : "text-warning"}`}
-                            />
-                          )}
+                          {/* The tile opens the logger's detail. As on the
+                              Dashboard, a warning triangle when its last
+                              message was a warning or worse, otherwise a
+                              muted info icon. */}
+                          <FontAwesomeIcon
+                            icon={
+                              hasWarning ? faTriangleExclamation : faCircleInfo
+                            }
+                            style={{ fontSize: iconFontSize }}
+                            className={`shrink-0 ${
+                              isError
+                                ? "text-error"
+                                : hasWarning
+                                  ? "text-warning"
+                                  : "opacity-40"
+                            }`}
+                          />
                           <span
                             className="font-mono font-medium shrink-0"
                             style={{ fontSize: nameFontSize }}
