@@ -489,7 +489,7 @@ export const VerifyParserPage = (): JSX.Element => {
                     Partial match — failed after character {result.max_span}
                   </span>
                 </div>
-                <div className="bg-base-300 rounded p-3 font-mono text-xs space-y-0.5 overflow-x-auto">
+                <div className="bg-base-300 rounded-box p-3 font-mono text-xs space-y-0.5 overflow-x-auto">
                   <div className="whitespace-pre">{rawString}</div>
                   <div className="whitespace-pre text-error">
                     {"_".repeat(result.max_span)}^
@@ -514,7 +514,7 @@ export const VerifyParserPage = (): JSX.Element => {
             {Object.keys(result.parsed).length > 0 && (
               <div>
                 <p className="text-sm font-semibold mb-1">Parsed fields</p>
-                <pre className="bg-base-300 rounded p-3 text-xs font-mono whitespace-pre-wrap break-words">
+                <pre className="bg-base-300 rounded-box p-3 text-xs font-mono whitespace-pre-wrap break-words">
                   {JSON.stringify(result.parsed, null, 2)}
                 </pre>
               </div>

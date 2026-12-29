@@ -84,7 +84,7 @@ export function ConfigFileBrowser({ selected, onSelect }: Props) {
         ))}
       </div>
 
-      <div className="border border-base-300 rounded-lg overflow-y-auto max-h-52">
+      <div className="border border-base-300 rounded-box overflow-y-auto max-h-52">
         {loading ? (
           <div className="flex justify-center p-4">
             <span className="loading loading-spinner loading-sm" />
