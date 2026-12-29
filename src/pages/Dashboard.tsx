@@ -317,28 +317,31 @@ export const Dashboard = (): JSX.Element => {
           ) : (
             <div className="flex flex-wrap gap-2">
               {modes.map(mode => {
-                // The active mode stays clickable while any logger has been
-                // switched off its mode config, so re-activating it puts
-                // them all back.
+                // The mode buttons are a toggle group: the active mode is
+                // selected (aria-pressed), not disabled, so it keeps its
+                // primary colour. Clicking it does nothing unless a logger
+                // has been switched off its mode config; then it puts them
+                // all back. Buttons are disabled only when no mode change
+                // can happen at all.
                 const offMode = mode.active
                   ? loggersOffMode(loggers, mode).length
                   : 0
+                const alreadyActive = mode.active && offMode === 0
                 return (
                   <button
                     key={mode.id}
+                    type="button"
+                    aria-pressed={mode.active}
                     className={`btn btn-sm ${
                       mode.active
                         ? "btn-primary"
                         : "btn-ghost border border-base-300 hover:border-primary"
-                    }`}
+                    } ${alreadyActive ? "cursor-default" : ""}`}
                     disabled={
-                      !isAuthenticated ||
-                      !backendConnected ||
-                      activating ||
-                      (mode.active && offMode === 0)
+                      !isAuthenticated || !backendConnected || activating
                     }
                     onClick={() => {
-                      if (activating) return
+                      if (activating || alreadyActive) return
                       dispatch(optimisticallyActivateMode(mode.id))
                       void dispatch(activateModeThunk(mode.id))
                     }}
