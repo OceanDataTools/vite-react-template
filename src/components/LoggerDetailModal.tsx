@@ -19,6 +19,7 @@ type Props = {
 export function LoggerDetailModal({ loggerId, onClose }: Props): JSX.Element {
   const dialogRef = useRef<HTMLDialogElement>(null)
   const logContainerRef = useRef<HTMLDivElement>(null)
+  const tabRefs = useRef<(HTMLButtonElement | null)[]>([])
   // Stable ref so the native close listener doesn't need to be re-registered
   // each time the parent re-renders with a new inline onClose arrow function.
   const onCloseRef = useRef(onClose)
@@ -217,37 +218,6 @@ export function LoggerDetailModal({ loggerId, onClose }: Props): JSX.Element {
             </div>
 
             <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm mb-4 shrink-0">
-              <dt className="opacity-60">Configs</dt>
-              <dd>
-                {logger.configs.length === 0 ? (
-                  <span className="font-mono opacity-40">none</span>
-                ) : (
-                  // Every config this logger can run. Click one to show it
-                  // in the Config section below; the one shown is bold.
-                  <ul className="flex flex-col gap-0.5">
-                    {logger.configs.map(configId => (
-                      <li key={configId} className="flex items-center gap-2">
-                        <button
-                          type="button"
-                          className={`link link-hover font-mono text-left ${
-                            configId === shownConfig ? "font-semibold" : ""
-                          }`}
-                          aria-current={
-                            configId === shownConfig ? "true" : undefined
-                          }
-                          title={`Show ${configId}`}
-                          onClick={() => {
-                            setViewed({ loggerId: logger.id, configId })
-                          }}
-                        >
-                          {configId}
-                        </button>
-                        {configBadges(configId)}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </dd>
               {activity && (
                 <>
                   <dt className="opacity-60">Data</dt>
@@ -307,18 +277,60 @@ export function LoggerDetailModal({ loggerId, onClose }: Props): JSX.Element {
               )}
             </div>
 
-            <div className="flex items-center justify-between shrink-0 mb-1">
-              <h4 className="font-semibold text-sm">
-                Config
-                {shownConfig && (
-                  <>
-                    <span className="font-mono font-normal opacity-50 ml-2 mr-2">
-                      {shownConfig}
-                    </span>
-                    {configBadges(shownConfig)}
-                  </>
-                )}
-              </h4>
+            {/* One tab per config the logger can run, with its Active and
+                Mode Default badges; the selected tab is the config shown
+                below. Arrow keys move between tabs, as the ARIA tabs
+                pattern expects. */}
+            <div className="flex items-end justify-between gap-2 shrink-0 mb-1">
+              {logger.configs.length === 0 ? (
+                <h4 className="font-semibold text-sm">Config</h4>
+              ) : (
+                <div
+                  role="tablist"
+                  aria-label="Configs"
+                  className="tabs tabs-border tabs-sm flex-wrap"
+                  onKeyDown={e => {
+                    if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return
+                    const configs = logger.configs
+                    const current = shownConfig
+                      ? configs.indexOf(shownConfig)
+                      : -1
+                    const step = e.key === "ArrowRight" ? 1 : -1
+                    const next =
+                      (current + step + configs.length) % configs.length
+                    setViewed({ loggerId: logger.id, configId: configs[next] })
+                    tabRefs.current[next]?.focus()
+                    e.preventDefault()
+                  }}
+                >
+                  {logger.configs.map((configId, i) => {
+                    const selected = configId === shownConfig
+                    return (
+                      <button
+                        key={configId}
+                        ref={el => {
+                          tabRefs.current[i] = el
+                        }}
+                        type="button"
+                        role="tab"
+                        id={`logger-config-tab-${String(i)}`}
+                        aria-selected={selected}
+                        aria-controls="logger-config-panel"
+                        tabIndex={
+                          selected || (!shownConfig && i === 0) ? 0 : -1
+                        }
+                        className={`tab font-mono gap-1.5 ${selected ? "tab-active" : ""}`}
+                        onClick={() => {
+                          setViewed({ loggerId: logger.id, configId })
+                        }}
+                      >
+                        {configId}
+                        {configBadges(configId)}
+                      </button>
+                    )
+                  })}
+                </div>
+              )}
               {shownConfig && !configLoading && configJson && (
                 <button
                   className="btn btn-ghost btn-sm btn-square"
@@ -335,7 +347,16 @@ export function LoggerDetailModal({ loggerId, onClose }: Props): JSX.Element {
                 </button>
               )}
             </div>
-            <div className="flex-1 overflow-y-auto min-h-0">
+            <div
+              id="logger-config-panel"
+              role={logger.configs.length > 0 ? "tabpanel" : undefined}
+              aria-labelledby={
+                shownConfig && logger.configs.includes(shownConfig)
+                  ? `logger-config-tab-${String(logger.configs.indexOf(shownConfig))}`
+                  : undefined
+              }
+              className="flex-1 overflow-y-auto min-h-0"
+            >
               {!shownConfig ? (
                 <p className="text-xs opacity-40 font-mono">
                   No active config.
