@@ -108,6 +108,11 @@ export const Dashboard = (): JSX.Element => {
   const [previewError, setPreviewError] = useState<string | null>(null)
   const [previewCanGoBack, setPreviewCanGoBack] = useState(true)
   const [fileChangedChecking, setFileChangedChecking] = useState(false)
+  // Whether the Load dialog is open. Its file browser is mounted only while
+  // it is, so each opening lists the files afresh, with the current login.
+  // Mounted from page load, it fetched before the session was restored,
+  // got 401 "No authentication provided", and kept showing it.
+  const [loadOpen, setLoadOpen] = useState(false)
 
   const openLoadModal = () => {
     setSelectedFile(null)
@@ -116,6 +121,7 @@ export const Dashboard = (): JSX.Element => {
     setPreviewError(null)
     setPreviewCanGoBack(true)
     void dispatch(clearLoadConfigError())
+    setLoadOpen(true)
     dialogRef.current?.showModal()
   }
 
@@ -157,6 +163,7 @@ export const Dashboard = (): JSX.Element => {
         setPreviewCanGoBack(false)
         setPreviewError(null)
         void dispatch(clearLoadConfigError())
+        setLoadOpen(true)
         dialogRef.current?.showModal()
       }
     } else {
@@ -166,6 +173,7 @@ export const Dashboard = (): JSX.Element => {
       )
       setPreviewStep("select")
       void dispatch(clearLoadConfigError())
+      setLoadOpen(true)
       dialogRef.current?.showModal()
     }
   }
@@ -560,7 +568,13 @@ export const Dashboard = (): JSX.Element => {
       <LogPanel />
 
       {/* Load Config Modal */}
-      <dialog ref={dialogRef} className="modal">
+      <dialog
+        ref={dialogRef}
+        className="modal"
+        onClose={() => {
+          setLoadOpen(false)
+        }}
+      >
         <div
           className={`modal-box flex flex-col ${previewStep === "preview" ? "max-w-3xl max-h-[85vh]" : ""}`}
         >
@@ -569,12 +583,12 @@ export const Dashboard = (): JSX.Element => {
             <>
               <h3 className="font-bold text-lg mb-4">Load Configuration</h3>
               <div className="space-y-4">
-                {
+                {loadOpen && (
                   <ConfigFileBrowser
                     selected={selectedFile}
                     onSelect={setSelectedFile}
                   />
-                }
+                )}
                 {previewError && (
                   <div role="alert" className="alert alert-error text-sm py-2">
                     <span>{previewError}</span>
