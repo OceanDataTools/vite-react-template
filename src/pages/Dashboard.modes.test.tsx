@@ -1,4 +1,4 @@
-import { fireEvent, screen } from "@testing-library/react"
+import { fireEvent, screen, within } from "@testing-library/react"
 import { MemoryRouter } from "react-router-dom"
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 import { makeStore } from "../app/store"
@@ -91,6 +91,16 @@ const modeButton = (id: string) =>
 const activateRequests = (fetchMock: ReturnType<typeof renderDashboard>) =>
   fetchMock.mock.calls.filter(([url]) => url.includes("/activate"))
 
+// The open confirmation: the one <dialog> with an "Cancel" button.
+const confirmDialog = () => {
+  const cancel = screen
+    .getAllByRole("button", { name: "Cancel", hidden: true })
+    .find(b => b.closest("dialog")?.open)
+  const dialog = cancel?.closest("dialog")
+  if (!dialog) throw new Error("no confirmation open")
+  return dialog
+}
+
 beforeAll(() => {
   // jsdom doesn't implement showModal()
   HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement) {
@@ -122,9 +132,14 @@ describe("Dashboard mode buttons", () => {
     expect(modeButton("underway")).toHaveAttribute("aria-pressed", "true")
   })
 
-  it("re-activates the active mode when a logger is off its config", () => {
+  it("re-activates the active mode, once confirmed, when a logger is off its config", () => {
     const fetchMock = renderDashboard({ gyr1Active: "gyr1-off" })
     fireEvent.click(modeButton("underway"))
+    const dialog = confirmDialog()
+    expect(dialog).toHaveTextContent("Reset 1 logger to the underway configs?")
+    expect(activateRequests(fetchMock)).toEqual([])
+
+    fireEvent.click(within(dialog).getByRole("button", { name: "Reset" }))
     expect(activateRequests(fetchMock)).toHaveLength(1)
   })
 
@@ -151,5 +166,68 @@ describe("Dashboard mode buttons", () => {
     renderDashboard({ wsStatus: "disconnected" })
     expect(modeButton("underway")).toBeDisabled()
     expect(modeButton("off")).toBeDisabled()
+  })
+
+  it("asks before switching mode, with Cancel focused", () => {
+    const fetchMock = renderDashboard({ gyr1Active: "gyr1-net" })
+    fireEvent.click(modeButton("off"))
+    const dialog = confirmDialog()
+    expect(dialog).toHaveTextContent(
+      "Switch to mode off? This changes the config of 1 logger.",
+    )
+    expect(within(dialog).getByRole("button", { name: "Cancel" })).toHaveFocus()
+
+    fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }))
+    expect(activateRequests(fetchMock)).toEqual([])
+    expect(screen.queryByRole("dialog", { name: /Change mode/ })).toBeNull()
+    expect(modeButton("underway")).toHaveAttribute("aria-pressed", "true")
+  })
+
+  it("switches mode once confirmed", () => {
+    const fetchMock = renderDashboard()
+    fireEvent.click(modeButton("off"))
+    fireEvent.click(
+      within(confirmDialog()).getByRole("button", { name: "Switch" }),
+    )
+    const calls = activateRequests(fetchMock)
+    expect(calls).toHaveLength(1)
+    expect(calls[0][0]).toMatch(/\/modes\/off\/activate$/)
+  })
+})
+
+describe("Dashboard config dropdown", () => {
+  // gyr1's config dropdown: the select holding its configs.
+  const dropdown = () => {
+    const select = screen
+      .getByRole("option", { name: "gyr1-off" })
+      .closest("select")
+    if (!select) throw new Error("no config dropdown")
+    return select
+  }
+
+  it("asks before switching a logger's config, and Cancel keeps it", () => {
+    const fetchMock = renderDashboard()
+    fireEvent.change(dropdown(), { target: { value: "gyr1-off" } })
+    const dialog = confirmDialog()
+    expect(dialog).toHaveTextContent("Switch gyr1 from gyr1-net to gyr1-off?")
+    expect(dialog).toHaveTextContent(
+      "gyr1-off isn't the underway mode default.",
+    )
+
+    fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }))
+    expect(activateRequests(fetchMock)).toEqual([])
+    expect(dropdown()).toHaveValue("gyr1-net")
+  })
+
+  it("switches the config once confirmed", () => {
+    const fetchMock = renderDashboard()
+    fireEvent.change(dropdown(), { target: { value: "gyr1-off" } })
+    fireEvent.click(
+      within(confirmDialog()).getByRole("button", { name: "Switch" }),
+    )
+    const calls = activateRequests(fetchMock)
+    expect(calls).toHaveLength(1)
+    expect(calls[0][0]).toMatch(/\/configs\/gyr1-off\/activate$/)
+    expect(dropdown()).toHaveValue("gyr1-off")
   })
 })
