@@ -150,7 +150,7 @@ export function LoggerStatusPanel({
                               was a warning or worse. */}
                           <button
                             type="button"
-                            className="link link-hover font-mono font-medium shrink-0 inline-flex items-center gap-1.5"
+                            className="cursor-pointer hover:font-bold font-mono font-medium shrink-0 inline-flex items-center gap-1.5"
                             style={{ fontSize: nameFontSize }}
                             onClick={e => {
                               e.stopPropagation()

@@ -298,7 +298,7 @@ export const Dashboard = (): JSX.Element => {
                   return isAuthenticated ? (
                     <button
                       type="button"
-                      className="link link-hover font-mono"
+                      className="cursor-pointer hover:font-bold font-mono"
                       onClick={() => void openCruiseConfigView()}
                       title="View processed config"
                     >
@@ -500,7 +500,7 @@ export const Dashboard = (): JSX.Element => {
                                 return (
                                   <button
                                     type="button"
-                                    className="link link-hover inline-flex items-center gap-1.5"
+                                    className="cursor-pointer hover:font-bold font-mono inline-flex items-center gap-1.5"
                                     onClick={() => {
                                       setDetailLogger(logger.id)
                                     }}

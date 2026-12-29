@@ -76,7 +76,7 @@ export function ConfigFileBrowser({ selected, onSelect }: Props) {
                 ) : (
                   <button
                     type="button"
-                    className="hover:opacity-100 hover:underline"
+                    className="cursor-pointer hover:opacity-100 hover:font-bold"
                     onClick={() => {
                       navigate(segments.slice(0, i).join("/"))
                     }}
