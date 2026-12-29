@@ -321,12 +321,18 @@ export const Dashboard = (): JSX.Element => {
                 // selected (aria-pressed), not disabled, so it keeps its
                 // primary colour. Clicking it does nothing unless a logger
                 // has been switched off its mode config; then it puts them
-                // all back. Buttons are disabled only when no mode change
-                // can happen at all.
+                // all back. The other buttons are disabled when no mode
+                // change can happen; the active one stays coloured then too
+                // (logged out, or a change in progress), because which mode
+                // is active is still true. Only a lost backend connection
+                // greys it, since the state shown may then be stale.
                 const offMode = mode.active
                   ? loggersOffMode(loggers, mode).length
                   : 0
+                const cannotChange =
+                  !isAuthenticated || !backendConnected || activating
                 const alreadyActive = mode.active && offMode === 0
+                const inert = mode.active && backendConnected && cannotChange
                 return (
                   <button
                     key={mode.id}
@@ -336,12 +342,11 @@ export const Dashboard = (): JSX.Element => {
                       mode.active
                         ? "btn-primary"
                         : "btn-ghost border border-base-300 hover:border-primary"
-                    } ${alreadyActive ? "cursor-default" : ""}`}
-                    disabled={
-                      !isAuthenticated || !backendConnected || activating
-                    }
+                    } ${alreadyActive || inert ? "cursor-default" : ""}`}
+                    disabled={cannotChange && !inert}
+                    aria-disabled={inert || undefined}
                     onClick={() => {
-                      if (activating || alreadyActive) return
+                      if (cannotChange || alreadyActive) return
                       dispatch(optimisticallyActivateMode(mode.id))
                       void dispatch(activateModeThunk(mode.id))
                     }}
