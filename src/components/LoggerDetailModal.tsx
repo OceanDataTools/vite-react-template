@@ -46,6 +46,12 @@ export function LoggerDetailModal({ loggerId, onClose }: Props): JSX.Element {
     json: string
   } | null>(null)
   const [copiedFor, setCopiedFor] = useState<string | null>(null)
+  // The config the user clicked to view, if any; otherwise the Config section
+  // shows the active config. Keyed by logger, so it doesn't carry over.
+  const [viewed, setViewed] = useState<{
+    loggerId: string
+    configId: string
+  } | null>(null)
 
   const { authFetch } = useAuthFetch()
 
@@ -54,8 +60,10 @@ export function LoggerDetailModal({ loggerId, onClose }: Props): JSX.Element {
     const dialog = dialogRef.current
     if (!dialog) return
     const handler = () => {
-      // Drop the cached config so reopening the same logger fetches it fresh.
+      // Drop the cached config so reopening the same logger fetches it fresh,
+      // and go back to showing the active config.
       setFetchedConfig(null)
+      setViewed(null)
       onCloseRef.current()
     }
     dialog.addEventListener("close", handler)
@@ -73,20 +81,29 @@ export function LoggerDetailModal({ loggerId, onClose }: Props): JSX.Element {
     }
   }, [loggerId])
 
+  const loggerConfigs = loggerId
+    ? (loggers.find(l => l.id === loggerId)?.configs ?? [])
+    : []
   const activeConfig = loggerId
     ? (loggers.find(l => l.id === loggerId)?.active_config ?? null)
     : null
+  // The config the Config section shows: the one clicked, if it's still one
+  // of this logger's, otherwise the active one.
+  const shownConfig =
+    viewed?.loggerId === loggerId && loggerConfigs.includes(viewed.configId)
+      ? viewed.configId
+      : activeConfig
   const configKey =
-    loggerId && activeConfig ? JSON.stringify([loggerId, activeConfig]) : null
+    loggerId && shownConfig ? JSON.stringify([loggerId, shownConfig]) : null
 
-  // Fetch config whenever the selected logger or its active config changes.
+  // Fetch the config whenever the logger or the config shown changes.
   useEffect(() => {
-    if (!configKey || !activeConfig) return
+    if (!configKey || !shownConfig) return
     let cancelled = false
     const store = (json: string) => {
       if (!cancelled) setFetchedConfig({ key: configKey, json })
     }
-    authFetch(`/configs/${encodeURIComponent(activeConfig)}`)
+    authFetch(`/configs/${encodeURIComponent(shownConfig)}`)
       .then(r => r.json())
       .then((d: { config_json?: string }) => {
         store(d.config_json ?? "")
@@ -97,7 +114,7 @@ export function LoggerDetailModal({ loggerId, onClose }: Props): JSX.Element {
     return () => {
       cancelled = true
     }
-  }, [configKey, activeConfig, authFetch])
+  }, [configKey, shownConfig, authFetch])
 
   const configLoading = configKey !== null && fetchedConfig?.key !== configKey
   const configJson =
@@ -131,6 +148,32 @@ export function LoggerDetailModal({ loggerId, onClose }: Props): JSX.Element {
   const activeMode = modes.find(m => m.active) ?? null
   const modeConfig = logger ? modeConfigFor(logger, activeMode) : null
   const isOffMode = modeConfig !== null && logger?.active_config !== modeConfig
+  // The Active and Mode Default badges for a config name. Active turns yellow
+  // when the logger has been switched away from its mode's config.
+  const configBadges = (configId: string) => (
+    <>
+      {configId === logger?.active_config && (
+        <span
+          className={`badge badge-xs font-sans ${isOffMode ? "badge-warning" : "badge-primary"}`}
+          title={
+            isOffMode
+              ? `Not the ${activeMode?.id ?? ""} mode default (${modeConfig})`
+              : undefined
+          }
+        >
+          Active
+        </span>
+      )}
+      {configId === modeConfig && (
+        <span
+          className="badge badge-xs badge-outline font-sans"
+          title={activeMode ? `Default in mode ${activeMode.id}` : undefined}
+        >
+          Mode Default
+        </span>
+      )}
+    </>
+  )
   const display = logger
     ? loggerStatusDisplay(logger, cdsEntry, managerReporting)
     : null
@@ -174,48 +217,35 @@ export function LoggerDetailModal({ loggerId, onClose }: Props): JSX.Element {
             </div>
 
             <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm mb-4 shrink-0">
-              <dt className="opacity-60">Active config</dt>
-              <dd className="font-mono flex items-center gap-2">
-                {logger.active_config ?? (
-                  <span className="opacity-40">none</span>
-                )}
-                {isOffMode && (
-                  <span className="badge badge-warning badge-xs">
-                    not mode default
-                  </span>
-                )}
-              </dd>
               <dt className="opacity-60">Configs</dt>
-              <dd className="font-mono flex flex-wrap gap-x-3 gap-y-0.5">
+              <dd>
                 {logger.configs.length === 0 ? (
-                  <span className="opacity-40">none</span>
+                  <span className="font-mono opacity-40">none</span>
                 ) : (
-                  // Every config this logger can run, as in the Dashboard's
-                  // dropdown: the active one at full strength, the others
-                  // dimmed, and the active mode's default marked with the
-                  // mode's name.
-                  logger.configs.map(configId => (
-                    <span
-                      key={configId}
-                      className={
-                        configId === logger.active_config
-                          ? "font-semibold"
-                          : "opacity-60"
-                      }
-                      title={
-                        configId === logger.active_config
-                          ? "Active config"
-                          : undefined
-                      }
-                    >
-                      {configId}
-                      {configId === modeConfig && activeMode && (
-                        <span className="font-sans font-normal opacity-60 ml-1">
-                          ({activeMode.id} default)
-                        </span>
-                      )}
-                    </span>
-                  ))
+                  // Every config this logger can run. Click one to show it
+                  // in the Config section below; the one shown is bold.
+                  <ul className="flex flex-col gap-0.5">
+                    {logger.configs.map(configId => (
+                      <li key={configId} className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          className={`link link-hover font-mono text-left ${
+                            configId === shownConfig ? "font-semibold" : ""
+                          }`}
+                          aria-current={
+                            configId === shownConfig ? "true" : undefined
+                          }
+                          title={`Show ${configId}`}
+                          onClick={() => {
+                            setViewed({ loggerId: logger.id, configId })
+                          }}
+                        >
+                          {configId}
+                        </button>
+                        {configBadges(configId)}
+                      </li>
+                    ))}
+                  </ul>
                 )}
               </dd>
               {activity && (
@@ -280,13 +310,16 @@ export function LoggerDetailModal({ loggerId, onClose }: Props): JSX.Element {
             <div className="flex items-center justify-between shrink-0 mb-1">
               <h4 className="font-semibold text-sm">
                 Config
-                {logger.active_config && (
-                  <span className="font-mono font-normal opacity-50 ml-2">
-                    {logger.active_config}
-                  </span>
+                {shownConfig && (
+                  <>
+                    <span className="font-mono font-normal opacity-50 ml-2 mr-2">
+                      {shownConfig}
+                    </span>
+                    {configBadges(shownConfig)}
+                  </>
                 )}
               </h4>
-              {logger.active_config && !configLoading && configJson && (
+              {shownConfig && !configLoading && configJson && (
                 <button
                   className="btn btn-ghost btn-sm btn-square"
                   title="Copy to clipboard"
@@ -303,7 +336,7 @@ export function LoggerDetailModal({ loggerId, onClose }: Props): JSX.Element {
               )}
             </div>
             <div className="flex-1 overflow-y-auto min-h-0">
-              {!logger.active_config ? (
+              {!shownConfig ? (
                 <p className="text-xs opacity-40 font-mono">
                   No active config.
                 </p>
