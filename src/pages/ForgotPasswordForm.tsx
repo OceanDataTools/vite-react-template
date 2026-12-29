@@ -51,7 +51,7 @@ export const ForgotPasswordForm = (): JSX.Element => {
 
   return (
     <>
-      <div className="max-w-sm mx-auto mt-10">
+      <div className="w-full max-w-sm mx-auto mt-10">
         <div className="card bg-base-200 shadow-sm border border-base-300">
           <div className="card-body py-4 px-5">
             <h2 className="card-title text-base font-semibold mb-2">
