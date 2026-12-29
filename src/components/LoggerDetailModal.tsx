@@ -5,7 +5,7 @@ import type { RootState } from "../app/store"
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
 import { faCopy, faCheck } from "@fortawesome/free-solid-svg-icons"
 import { dump as yamlDump } from "js-yaml"
-import { EntryRow } from "./LogPanel"
+import { EntryRow, logEntriesText } from "./LogPanel"
 import { useAuthFetch } from "../hooks/useAuthFetch"
 import { modeConfigFor } from "../features/openrvdas/modeConfig"
 import { loggerStatusDisplay } from "../features/openrvdas/loggerStatus"
@@ -104,7 +104,17 @@ export function LoggerDetailModal({ loggerId, onClose }: Props): JSX.Element {
     configKey !== null && fetchedConfig?.key === configKey
       ? fetchedConfig.json
       : null
-  const configCopied = loggerId !== null && copiedFor === loggerId
+  // Which copy button last succeeded: "config:<logger>" or "logs:<logger>".
+  const configCopied = loggerId !== null && copiedFor === `config:${loggerId}`
+  const logsCopied = loggerId !== null && copiedFor === `logs:${loggerId}`
+  const copyToClipboard = (text: string, key: string) => {
+    void navigator.clipboard.writeText(text).then(() => {
+      setCopiedFor(key)
+      setTimeout(() => {
+        setCopiedFor(null)
+      }, 2000)
+    })
+  }
 
   // Auto-scroll log entries to bottom.
   useEffect(() => {
@@ -158,7 +168,7 @@ export function LoggerDetailModal({ loggerId, onClose }: Props): JSX.Element {
           <>
             <div className="flex items-center gap-3 mb-4 shrink-0">
               <h3 className="font-bold text-lg font-mono">{logger.id}</h3>
-              <span className={`badge badge-sm ${badgeClass}`}>
+              <span className={`badge badge-sm ${badgeClass} ml-auto`}>
                 {statusLabel}
               </span>
             </div>
@@ -211,7 +221,27 @@ export function LoggerDetailModal({ loggerId, onClose }: Props): JSX.Element {
               )}
             </dl>
 
-            <h4 className="font-semibold text-sm mb-1 shrink-0">Recent logs</h4>
+            <div className="flex items-center justify-between shrink-0 mb-1">
+              <h4 className="font-semibold text-sm">Recent logs</h4>
+              {recentEntries.length > 0 && (
+                <button
+                  className="btn btn-ghost btn-sm btn-square"
+                  title="Copy to clipboard"
+                  aria-label="Copy recent logs to clipboard"
+                  onClick={() => {
+                    copyToClipboard(
+                      logEntriesText(recentEntries),
+                      `logs:${logger.id}`,
+                    )
+                  }}
+                >
+                  <FontAwesomeIcon
+                    icon={logsCopied ? faCheck : faCopy}
+                    className={logsCopied ? "text-success" : ""}
+                  />
+                </button>
+              )}
+            </div>
             <div
               ref={logContainerRef}
               className="bg-base-300 rounded-lg p-3 mb-4 overflow-y-auto shrink-0 max-h-48 text-xs"
@@ -236,15 +266,9 @@ export function LoggerDetailModal({ loggerId, onClose }: Props): JSX.Element {
                 <button
                   className="btn btn-ghost btn-sm btn-square"
                   title="Copy to clipboard"
+                  aria-label="Copy config to clipboard"
                   onClick={() => {
-                    void navigator.clipboard
-                      .writeText(configYaml ?? "")
-                      .then(() => {
-                        setCopiedFor(loggerId)
-                        setTimeout(() => {
-                          setCopiedFor(null)
-                        }, 2000)
-                      })
+                    copyToClipboard(configYaml ?? "", `config:${logger.id}`)
                   }}
                 >
                   <FontAwesomeIcon
