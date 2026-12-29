@@ -317,28 +317,37 @@ export const Dashboard = (): JSX.Element => {
           ) : (
             <div className="flex flex-wrap gap-2">
               {modes.map(mode => {
-                // The active mode stays clickable while any logger has been
-                // switched off its mode config, so re-activating it puts
-                // them all back.
+                // The mode buttons are a toggle group: the active mode is
+                // selected (aria-pressed), not disabled, so it keeps its
+                // primary colour. Clicking it does nothing unless a logger
+                // has been switched off its mode config; then it puts them
+                // all back. The other buttons are disabled when no mode
+                // change can happen; the active one stays coloured then too
+                // (logged out, or a change in progress), because which mode
+                // is active is still true. Only a lost backend connection
+                // greys it, since the state shown may then be stale. (Not
+                // aria-disabled either: daisyUI greys that like disabled.
+                // aria-pressed and the title still say what it is.)
                 const offMode = mode.active
                   ? loggersOffMode(loggers, mode).length
                   : 0
+                const cannotChange =
+                  !isAuthenticated || !backendConnected || activating
+                const alreadyActive = mode.active && offMode === 0
+                const inert = mode.active && backendConnected && cannotChange
                 return (
                   <button
                     key={mode.id}
+                    type="button"
+                    aria-pressed={mode.active}
                     className={`btn btn-sm ${
                       mode.active
                         ? "btn-primary"
                         : "btn-ghost border border-base-300 hover:border-primary"
-                    }`}
-                    disabled={
-                      !isAuthenticated ||
-                      !backendConnected ||
-                      activating ||
-                      (mode.active && offMode === 0)
-                    }
+                    } ${alreadyActive || inert ? "cursor-default" : ""}`}
+                    disabled={cannotChange && !inert}
                     onClick={() => {
-                      if (activating) return
+                      if (cannotChange || alreadyActive) return
                       dispatch(optimisticallyActivateMode(mode.id))
                       void dispatch(activateModeThunk(mode.id))
                     }}
