@@ -27,7 +27,6 @@ import { LoggerDetailModal } from "../components/LoggerDetailModal"
 import { dump as yamlDump } from "js-yaml"
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
 import {
-  faCircleInfo,
   faTriangleExclamation,
   faArrowUpRightFromSquare,
   faFileCircleExclamation,
@@ -247,28 +246,34 @@ export const Dashboard = (): JSX.Element => {
               </span>
               <span className="flex items-center gap-2">
                 <span className="opacity-50 mr-1">Config</span>
-                <span className="font-mono">
-                  {cruise.config_filename
-                    ? (() => {
-                        const parts = cruise.config_filename.split("/")
-                        const idx = parts.findIndex(
-                          p => p === "local" || p === "test",
-                        )
-                        return idx >= 0
-                          ? parts.slice(idx).join("/")
-                          : cruise.config_filename
-                      })()
-                    : "—"}
-                </span>
-                {cruise.config_filename && isAuthenticated && (
-                  <button
-                    className="btn btn-ghost btn-xs opacity-40 hover:opacity-100 p-0 min-h-0 h-auto"
-                    onClick={() => void openCruiseConfigView()}
-                    title="View processed config"
-                  >
-                    <FontAwesomeIcon icon={faCircleInfo} size="lg" />
-                  </button>
-                )}
+                {(() => {
+                  // The file's name opens the processed config, as a
+                  // logger's name opens its detail. Plain text when
+                  // logged out, since viewing it needs a login.
+                  if (!cruise.config_filename) {
+                    return <span className="font-mono">—</span>
+                  }
+                  const parts = cruise.config_filename.split("/")
+                  const idx = parts.findIndex(
+                    p => p === "local" || p === "test",
+                  )
+                  const shown =
+                    idx >= 0
+                      ? parts.slice(idx).join("/")
+                      : cruise.config_filename
+                  return isAuthenticated ? (
+                    <button
+                      type="button"
+                      className="link link-hover font-mono"
+                      onClick={() => void openCruiseConfigView()}
+                      title="View processed config"
+                    >
+                      {shown}
+                    </button>
+                  ) : (
+                    <span className="font-mono">{shown}</span>
+                  )
+                })()}
                 {configFileChanged && (
                   <button
                     className="badge badge-warning badge-sm gap-1 cursor-pointer hover:badge-success disabled:opacity-50 disabled:cursor-not-allowed"
