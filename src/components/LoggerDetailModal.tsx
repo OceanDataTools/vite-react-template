@@ -168,7 +168,7 @@ export function LoggerDetailModal({ loggerId, onClose }: Props): JSX.Element {
           <>
             <div className="flex items-center gap-3 mb-4 shrink-0">
               <h3 className="font-bold text-lg font-mono">{logger.id}</h3>
-              <span className={`badge badge-sm ${badgeClass}`}>
+              <span className={`badge badge-sm ${badgeClass} ml-auto`}>
                 {statusLabel}
               </span>
             </div>
