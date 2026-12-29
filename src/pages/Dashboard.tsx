@@ -474,6 +474,7 @@ export const Dashboard = (): JSX.Element => {
                                           ? faTriangleExclamation
                                           : faCircleInfo
                                       }
+                                      size="lg"
                                       className={
                                         isError
                                           ? "text-error"
