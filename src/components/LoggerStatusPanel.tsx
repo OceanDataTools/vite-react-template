@@ -15,6 +15,11 @@ import {
 import { DataActivity } from "./DataActivity"
 import { LoggerDetailModal } from "./LoggerDetailModal"
 
+// The tile size slider's range, in rem. At the smallest, a typical logger
+// name and its status badge still fit on one line; longer names wrap.
+const TILE_MIN_REM = 10
+const TILE_MAX_REM = 22
+
 export function LoggerStatusPanel({
   fullHeight = false,
   expanded = false,
@@ -25,7 +30,12 @@ export function LoggerStatusPanel({
   onExpandedChange?: (v: boolean) => void
 } = {}): JSX.Element {
   const { pathname } = useLocation()
-  const [tileRem, setTileRem] = useLocalStorage("loggerStatusPanel.tileRem", 22)
+  const [storedTileRem, setTileRem] = useLocalStorage(
+    "loggerStatusPanel.tileRem",
+    TILE_MAX_REM,
+  )
+  // A size saved when the slider went lower is brought into range.
+  const tileRem = Math.min(TILE_MAX_REM, Math.max(TILE_MIN_REM, storedTileRem))
 
   const loggers = useAppSelector((s: RootState) => s.openrvdas.loggers)
   const loggerStatuses = useAppSelector(
@@ -70,8 +80,8 @@ export function LoggerStatusPanel({
             <div className="flex items-center gap-3">
               <input
                 type="range"
-                min={7}
-                max={22}
+                min={TILE_MIN_REM}
+                max={TILE_MAX_REM}
                 step={0.5}
                 value={tileRem}
                 onChange={e => {
@@ -107,16 +117,18 @@ export function LoggerStatusPanel({
                 }}
               >
                 {(() => {
-                  const t = (tileRem - 7) / 15
+                  // 0 at the smallest tiles, 1 at the largest.
+                  const t =
+                    (tileRem - TILE_MIN_REM) / (TILE_MAX_REM - TILE_MIN_REM)
                   const nameFontSize = `${(0.65 + t * 0.55).toFixed(2)}rem`
                   const configFontSize = `${(0.55 + t * 0.35).toFixed(2)}rem`
                   // 1.25 x the name, as Font Awesome's "lg" on the Dashboard
                   const iconFontSize = `${((0.65 + t * 0.55) * 1.25).toFixed(2)}rem`
                   const dotSize = `${(0.4 + t * 0.3).toFixed(2)}rem`
                   const badgeSizeClass =
-                    tileRem < 10
+                    tileRem < 12.5
                       ? "badge-xs"
-                      : tileRem < 15
+                      : tileRem < 16.5
                         ? "badge-sm"
                         : "badge-md"
 
@@ -137,20 +149,24 @@ export function LoggerStatusPanel({
                     return (
                       <div
                         key={logger.id}
-                        className="bg-base-300 border border-base-content/10 p-3 flex flex-col gap-1 min-w-0 cursor-pointer hover:bg-base-content/10 transition-colors"
+                        className="bg-base-300 border border-base-content/10 p-3 flex flex-col gap-1 min-w-0 overflow-hidden cursor-pointer hover:bg-base-content/10 transition-colors"
                         onClick={() => {
                           setDetailLogger(logger.id)
                         }}
                       >
-                        <div className="flex items-center gap-2 min-w-0">
+                        {/* Wraps when the name and badges don't fit on one
+                            line, so the badges move below the name rather
+                            than off the tile. */}
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0">
                           {/* The tile opens the logger's detail; its name is
                               the button, so the tile can be reached with the
-                              keyboard. As on the Dashboard, a warning
+                              keyboard. The tile's hover is the only one: the
+                              whole tile is the target. As on the Dashboard, a warning
                               triangle follows the name when its last message
                               was a warning or worse. */}
                           <button
                             type="button"
-                            className="cursor-pointer hover:font-bold font-mono font-medium shrink-0 inline-flex items-center gap-1.5"
+                            className="cursor-pointer font-mono font-medium shrink-0 inline-flex items-center gap-1.5"
                             style={{ fontSize: nameFontSize }}
                             onClick={e => {
                               e.stopPropagation()
