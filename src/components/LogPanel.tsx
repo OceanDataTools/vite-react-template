@@ -71,7 +71,7 @@ export function EntryRow({ entry }: { entry: LogEntry }) {
       >
         {entry.source}
       </span>
-      <span className="break-all">{entry.message}</span>
+      <span className="break-words min-w-0">{entry.message}</span>
     </div>
   )
 }
