@@ -450,11 +450,10 @@ export const Dashboard = (): JSX.Element => {
                           <td className="font-mono text-sm">
                             <div className="flex items-center gap-1.5">
                               {(() => {
-                                // One button for the logger's detail: a
-                                // warning triangle when its last message was
-                                // a warning or worse, otherwise a muted info
-                                // icon. Font Awesome 7 icons are fixed-width,
-                                // so names line up whichever shows.
+                                // The logger's name opens its detail. A
+                                // warning triangle follows it when its last
+                                // message was a warning or worse; otherwise
+                                // the name stands alone.
                                 const lvl = loggerLastLevel[logger.id] as
                                   (typeof loggerLastLevel)[string] | undefined
                                 const hasWarning =
@@ -462,11 +461,8 @@ export const Dashboard = (): JSX.Element => {
                                 const isError = hasWarning && lvl.levelno >= 40
                                 return (
                                   <button
-                                    className={`btn btn-ghost btn-xs p-0 min-h-0 h-auto ${
-                                      hasWarning
-                                        ? ""
-                                        : "opacity-40 hover:opacity-100"
-                                    }`}
+                                    type="button"
+                                    className="link link-hover inline-flex items-center gap-1.5"
                                     onClick={() => {
                                       setDetailLogger(logger.id)
                                     }}
@@ -475,27 +471,22 @@ export const Dashboard = (): JSX.Element => {
                                         ? `Last message: ${lvl.levelname} — click to view recent logs`
                                         : "View logger detail"
                                     }
-                                    aria-label={`${logger.id} detail`}
                                   >
-                                    <FontAwesomeIcon
-                                      icon={
-                                        hasWarning
-                                          ? faTriangleExclamation
-                                          : faCircleInfo
-                                      }
-                                      size="lg"
-                                      className={
-                                        isError
-                                          ? "text-error"
-                                          : hasWarning
-                                            ? "text-warning"
-                                            : ""
-                                      }
-                                    />
+                                    {logger.id}
+                                    {hasWarning && (
+                                      <FontAwesomeIcon
+                                        icon={faTriangleExclamation}
+                                        size="lg"
+                                        className={
+                                          isError
+                                            ? "text-error"
+                                            : "text-warning"
+                                        }
+                                      />
+                                    )}
                                   </button>
                                 )
                               })()}
-                              {logger.id}
                               <DataActivity
                                 entry={cdsEntry}
                                 fresh={statusIsFresh}

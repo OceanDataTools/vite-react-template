@@ -11,7 +11,6 @@ import {
   faCompress,
   faArrowUpRightFromSquare,
   faTriangleExclamation,
-  faCircleInfo,
 } from "@fortawesome/free-solid-svg-icons"
 import { DataActivity } from "./DataActivity"
 import { LoggerDetailModal } from "./LoggerDetailModal"
@@ -144,29 +143,36 @@ export function LoggerStatusPanel({
                         }}
                       >
                         <div className="flex items-center gap-2 min-w-0">
-                          {/* The tile opens the logger's detail. As on the
-                              Dashboard, a warning triangle when its last
-                              message was a warning or worse, otherwise a
-                              muted info icon. */}
-                          <FontAwesomeIcon
-                            icon={
-                              hasWarning ? faTriangleExclamation : faCircleInfo
-                            }
-                            style={{ fontSize: iconFontSize }}
-                            className={`shrink-0 ${
-                              isError
-                                ? "text-error"
-                                : hasWarning
-                                  ? "text-warning"
-                                  : "opacity-40"
-                            }`}
-                          />
-                          <span
-                            className="font-mono font-medium shrink-0"
+                          {/* The tile opens the logger's detail; its name is
+                              the button, so the tile can be reached with the
+                              keyboard. As on the Dashboard, a warning
+                              triangle follows the name when its last message
+                              was a warning or worse. */}
+                          <button
+                            type="button"
+                            className="link link-hover font-mono font-medium shrink-0 inline-flex items-center gap-1.5"
                             style={{ fontSize: nameFontSize }}
+                            onClick={e => {
+                              e.stopPropagation()
+                              setDetailLogger(logger.id)
+                            }}
+                            title={
+                              hasWarning
+                                ? `Last message: ${lvl.levelname} — click to view recent logs`
+                                : "View logger detail"
+                            }
                           >
                             {logger.id}
-                          </span>
+                            {hasWarning && (
+                              <FontAwesomeIcon
+                                icon={faTriangleExclamation}
+                                style={{ fontSize: iconFontSize }}
+                                className={
+                                  isError ? "text-error" : "text-warning"
+                                }
+                              />
+                            )}
+                          </button>
                           <DataActivity
                             entry={cdsEntry}
                             fresh={statusIsFresh}
