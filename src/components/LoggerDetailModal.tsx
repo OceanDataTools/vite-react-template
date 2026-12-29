@@ -207,7 +207,7 @@ export function LoggerDetailModal({ loggerId, onClose }: Props): JSX.Element {
 
   return (
     <dialog ref={dialogRef} className="modal">
-      <div className="modal-box max-w-2xl flex flex-col max-h-[80vh]">
+      <div className="modal-box max-w-3xl flex flex-col max-h-[80vh]">
         {logger && (
           <>
             <div className="flex items-center gap-3 mb-4 shrink-0">
