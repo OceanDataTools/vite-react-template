@@ -60,29 +60,35 @@ export function ConfigFileBrowser({ selected, onSelect }: Props) {
 
   return (
     <div className="space-y-2">
-      <div className="flex items-center gap-1 text-xs font-mono flex-wrap opacity-70">
-        <button
-          className="hover:opacity-100 hover:underline"
-          onClick={() => {
-            navigate("")
-          }}
-        >
-          /
-        </button>
-        {segments.map((seg, i) => (
-          <span key={i} className="flex items-center gap-1">
-            {i > 0 && <span>/</span>}
-            <button
-              className="hover:opacity-100 hover:underline"
-              onClick={() => {
-                navigate(segments.slice(0, i + 1).join("/"))
-              }}
-            >
-              {seg}
-            </button>
-          </span>
-        ))}
-      </div>
+      {/* Breadcrumb: a named root, then each folder, with "/" only as a
+          separator. Every level but the current one is a link. */}
+      <nav aria-label="Folder">
+        <ol className="flex items-center gap-1 text-xs font-mono flex-wrap opacity-70">
+          {["openrvdas", ...segments].map((name, i, crumbs) => {
+            const current = i === crumbs.length - 1
+            return (
+              <li key={i} className="flex items-center gap-1">
+                {i > 0 && <span aria-hidden="true">/</span>}
+                {current ? (
+                  <span aria-current="page" className="opacity-100">
+                    {name}
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    className="hover:opacity-100 hover:underline"
+                    onClick={() => {
+                      navigate(segments.slice(0, i).join("/"))
+                    }}
+                  >
+                    {name}
+                  </button>
+                )}
+              </li>
+            )
+          })}
+        </ol>
+      </nav>
 
       <div className="border border-base-300 rounded-box overflow-y-auto max-h-52">
         {loading ? (

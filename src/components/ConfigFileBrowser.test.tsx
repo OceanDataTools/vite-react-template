@@ -46,7 +46,7 @@ describe("ConfigFileBrowser", () => {
     )
     fireEvent.click(await screen.findByText("sub"))
     // Back to the root before "sub" has answered.
-    fireEvent.click(screen.getByRole("button", { name: "/" }))
+    fireEvent.click(screen.getByRole("button", { name: "openrvdas" }))
     expect(await screen.findByText("root.yaml")).toBeInTheDocument()
 
     await act(async () => {
