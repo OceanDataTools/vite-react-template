@@ -43,6 +43,20 @@ export function formatTs(ts: number): string {
   return `${hh}:${mm}:${ss}`
 }
 
+// Log entries as plain text, one per line, for copying: the full UTC time
+// (as in the loggers' stderr files), the level (which the panel shows only
+// as colour), the source and the message.
+export function logEntriesText(entries: LogEntry[]): string {
+  return entries
+    .map(e => {
+      const time = new Date(e.timestamp * 1000)
+        .toISOString()
+        .replace(/\.\d{3}Z$/, "Z")
+      return `${time} ${e.levelname} ${e.source} ${e.message}`
+    })
+    .join("\n")
+}
+
 export function EntryRow({ entry }: { entry: LogEntry }) {
   const cls = LEVEL_CLASS[entry.levelname] ?? ""
   return (
