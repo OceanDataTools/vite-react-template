@@ -614,7 +614,7 @@ export const Dashboard = (): JSX.Element => {
                   <p className="text-sm font-semibold text-error mb-1">
                     Errors ({preview.errors.length})
                   </p>
-                  <ul className="bg-error/10 border border-error/30 rounded p-2 space-y-1">
+                  <ul className="bg-error/10 border border-error/30 rounded-box p-2 space-y-1">
                     {preview.errors.map((e, i) => (
                       <li key={i} className="text-xs font-mono text-error">
                         {e}
@@ -629,7 +629,7 @@ export const Dashboard = (): JSX.Element => {
                   <p className="text-sm font-semibold text-warning mb-1">
                     Warnings ({preview.warnings.length})
                   </p>
-                  <ul className="bg-warning/10 border border-warning/30 rounded p-2 space-y-1">
+                  <ul className="bg-warning/10 border border-warning/30 rounded-box p-2 space-y-1">
                     {preview.warnings.map((w, i) => (
                       <li key={i} className="text-xs font-mono text-warning">
                         {w}
@@ -643,7 +643,7 @@ export const Dashboard = (): JSX.Element => {
                 Processed Configuration
               </p>
               <div className="flex-1 overflow-y-auto min-h-0">
-                <pre className="bg-base-300 rounded p-3 text-xs font-mono whitespace-pre-wrap break-words">
+                <pre className="bg-base-300 rounded-box p-3 text-xs font-mono whitespace-pre-wrap break-words">
                   {JSON.stringify(preview.config, null, 2)}
                 </pre>
               </div>
@@ -734,7 +734,7 @@ export const Dashboard = (): JSX.Element => {
                     <p className="text-sm font-semibold text-error mb-1">
                       Errors ({cruiseConfigPreview.errors.length})
                     </p>
-                    <ul className="bg-error/10 border border-error/30 rounded p-2 space-y-1">
+                    <ul className="bg-error/10 border border-error/30 rounded-box p-2 space-y-1">
                       {cruiseConfigPreview.errors.map((e, i) => (
                         <li key={i} className="text-xs font-mono text-error">
                           {e}
@@ -748,7 +748,7 @@ export const Dashboard = (): JSX.Element => {
                     <p className="text-sm font-semibold text-warning mb-1">
                       Warnings ({cruiseConfigPreview.warnings.length})
                     </p>
-                    <ul className="bg-warning/10 border border-warning/30 rounded p-2 space-y-1">
+                    <ul className="bg-warning/10 border border-warning/30 rounded-box p-2 space-y-1">
                       {cruiseConfigPreview.warnings.map((w, i) => (
                         <li key={i} className="text-xs font-mono text-warning">
                           {w}
@@ -779,7 +779,7 @@ export const Dashboard = (): JSX.Element => {
                   </button>
                 </div>
                 <div className="flex-1 overflow-y-auto min-h-0">
-                  <pre className="bg-base-300 rounded p-3 text-xs font-mono whitespace-pre-wrap break-words">
+                  <pre className="bg-base-300 rounded-box p-3 text-xs font-mono whitespace-pre-wrap break-words">
                     {yamlDump(cruiseConfigPreview.config)}
                   </pre>
                 </div>

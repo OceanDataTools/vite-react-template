@@ -244,7 +244,7 @@ export function LoggerDetailModal({ loggerId, onClose }: Props): JSX.Element {
             </div>
             <div
               ref={logContainerRef}
-              className="bg-base-300 rounded-lg p-3 mb-4 overflow-y-auto shrink-0 max-h-48 text-xs"
+              className="bg-base-300 rounded-box p-3 mb-4 overflow-y-auto shrink-0 max-h-48 text-xs"
             >
               {recentEntries.length === 0 ? (
                 <p className="text-xs opacity-40 font-mono">No log entries.</p>
@@ -288,7 +288,7 @@ export function LoggerDetailModal({ loggerId, onClose }: Props): JSX.Element {
                   <span className="loading loading-spinner loading-sm" />
                 </div>
               ) : (
-                <pre className="bg-base-300 rounded-lg p-3 text-xs font-mono whitespace-pre-wrap break-words">
+                <pre className="bg-base-300 rounded-box p-3 text-xs font-mono whitespace-pre-wrap break-words">
                   {configYaml}
                 </pre>
               )}
