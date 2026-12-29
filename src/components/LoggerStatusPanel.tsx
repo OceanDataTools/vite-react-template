@@ -145,12 +145,13 @@ export function LoggerStatusPanel({
                         <div className="flex items-center gap-2 min-w-0">
                           {/* The tile opens the logger's detail; its name is
                               the button, so the tile can be reached with the
-                              keyboard. As on the Dashboard, a warning
+                              keyboard. The tile's hover is the only one: the
+                              whole tile is the target. As on the Dashboard, a warning
                               triangle follows the name when its last message
                               was a warning or worse. */}
                           <button
                             type="button"
-                            className="cursor-pointer hover:font-bold font-mono font-medium shrink-0 inline-flex items-center gap-1.5"
+                            className="cursor-pointer font-mono font-medium shrink-0 inline-flex items-center gap-1.5"
                             style={{ fontSize: nameFontSize }}
                             onClick={e => {
                               e.stopPropagation()
