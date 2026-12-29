@@ -265,7 +265,7 @@ export const TemplateBuilderPage = (): JSX.Element => {
             <p className="text-xs font-semibold uppercase tracking-wide opacity-50 mb-2">
               Logger template structure
             </p>
-            <pre className="bg-base-300 rounded p-3 text-xs font-mono whitespace-pre overflow-x-auto">
+            <pre className="bg-base-300 rounded-box p-3 text-xs font-mono whitespace-pre overflow-x-auto">
               {`logger_templates:
   my_template:
     configs:
@@ -310,7 +310,7 @@ loggers:
             <p className="text-xs font-semibold uppercase tracking-wide opacity-50 mb-2">
               Config template structure
             </p>
-            <pre className="bg-base-300 rounded p-3 text-xs font-mono whitespace-pre overflow-x-auto">
+            <pre className="bg-base-300 rounded-box p-3 text-xs font-mono whitespace-pre overflow-x-auto">
               {`config_templates:
   file_writer:
     class: LoggerManager
@@ -392,7 +392,7 @@ loggers:
                     />
                   </button>
                 </div>
-                <pre className="bg-base-300 rounded p-3 text-xs font-mono whitespace-pre-wrap break-words overflow-x-auto">
+                <pre className="bg-base-300 rounded-box p-3 text-xs font-mono whitespace-pre-wrap break-words overflow-x-auto">
                   {outputYaml}
                 </pre>
               </div>

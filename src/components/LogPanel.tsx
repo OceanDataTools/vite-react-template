@@ -238,7 +238,7 @@ export function LogPanel({
         <div
           ref={scrollRef}
           onScroll={handleScroll}
-          className={`bg-base-300 rounded-lg p-3 overflow-y-auto ${expanded || fullHeight ? "flex-1 min-h-0" : "h-56"}`}
+          className={`bg-base-300 rounded-box p-3 overflow-y-auto ${expanded || fullHeight ? "flex-1 min-h-0" : "h-56"}`}
           style={{ fontSize: `${String(fontSize)}px` }}
         >
           {displayEntries.length === 0 ? (
