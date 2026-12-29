@@ -441,22 +441,45 @@ export const Dashboard = (): JSX.Element => {
                           <td className="font-mono text-sm">
                             <div className="flex items-center gap-1.5">
                               {(() => {
+                                // One button for the logger's detail: a
+                                // warning triangle when its last message was
+                                // a warning or worse, otherwise a muted info
+                                // icon. Font Awesome 7 icons are fixed-width,
+                                // so names line up whichever shows.
                                 const lvl = loggerLastLevel[logger.id] as
                                   (typeof loggerLastLevel)[string] | undefined
-                                if (!lvl || lvl.levelno < 30) return null
-                                const isError = lvl.levelno >= 40
+                                const hasWarning =
+                                  lvl !== undefined && lvl.levelno >= 30
+                                const isError = hasWarning && lvl.levelno >= 40
                                 return (
                                   <button
-                                    className="btn btn-ghost btn-xs p-0 min-h-0 h-auto"
+                                    className={`btn btn-ghost btn-xs p-0 min-h-0 h-auto ${
+                                      hasWarning
+                                        ? ""
+                                        : "opacity-40 hover:opacity-100"
+                                    }`}
                                     onClick={() => {
                                       setDetailLogger(logger.id)
                                     }}
-                                    title={`Last message: ${lvl.levelname} — click to view recent logs`}
+                                    title={
+                                      hasWarning
+                                        ? `Last message: ${lvl.levelname} — click to view recent logs`
+                                        : "View logger detail"
+                                    }
+                                    aria-label={`${logger.id} detail`}
                                   >
                                     <FontAwesomeIcon
-                                      icon={faTriangleExclamation}
+                                      icon={
+                                        hasWarning
+                                          ? faTriangleExclamation
+                                          : faCircleInfo
+                                      }
                                       className={
-                                        isError ? "text-error" : "text-warning"
+                                        isError
+                                          ? "text-error"
+                                          : hasWarning
+                                            ? "text-warning"
+                                            : ""
                                       }
                                     />
                                   </button>
@@ -511,20 +534,6 @@ export const Dashboard = (): JSX.Element => {
                                 >
                                   {logger.active_config ?? "—"}
                                 </span>
-                              )}
-                              {logger.active_config && (
-                                <button
-                                  className="btn btn-ghost btn-xs opacity-40 hover:opacity-100 shrink-0"
-                                  onClick={() => {
-                                    setDetailLogger(logger.id)
-                                  }}
-                                  title="View logger detail"
-                                >
-                                  <FontAwesomeIcon
-                                    icon={faCircleInfo}
-                                    size="2x"
-                                  />
-                                </button>
                               )}
                             </div>
                           </td>
