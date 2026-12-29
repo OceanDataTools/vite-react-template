@@ -99,6 +99,7 @@ export function LogPanel({
   const [pinToBottom, setPinToBottom] = useState(true)
   const [fontSize, setFontSize] = useLocalStorage("logPanel.fontSize", 12)
   const scrollRef = useRef<HTMLDivElement>(null)
+  const contentRef = useRef<HTMLDivElement>(null)
 
   const needle = messageFilter.toLowerCase()
   const filtered = entries.filter(
@@ -126,6 +127,26 @@ export function LogPanel({
       if (el) el.scrollTop = el.scrollHeight
     }
   }, [displayEntries.length, pinToBottom, paused])
+
+  // Keep the newest message in view when the layout changes without a new
+  // message: a different font size, expanding the panel, resizing the
+  // window. ResizeObserver reports size changes of the scroll area (the
+  // panel) and of its content (the text); while pinned, scroll back to the
+  // bottom. A user who has scrolled up to read is left where they are.
+  useEffect(() => {
+    const el = scrollRef.current
+    const content = contentRef.current
+    if (!el || !content || !pinToBottom || paused) return
+    if (typeof ResizeObserver === "undefined") return
+    const observer = new ResizeObserver(() => {
+      el.scrollTop = el.scrollHeight
+    })
+    observer.observe(el)
+    observer.observe(content)
+    return () => {
+      observer.disconnect()
+    }
+  }, [pinToBottom, paused])
 
   const handleScroll = () => {
     const el = scrollRef.current
@@ -241,11 +262,15 @@ export function LogPanel({
           className={`bg-base-300 rounded-box p-3 overflow-y-auto ${expanded || fullHeight ? "flex-1 min-h-0" : "h-56"}`}
           style={{ fontSize: `${String(fontSize)}px` }}
         >
-          {displayEntries.length === 0 ? (
-            <p className="text-xs opacity-40 font-mono">No log entries yet…</p>
-          ) : (
-            displayEntries.map((e, i) => <EntryRow key={i} entry={e} />)
-          )}
+          <div ref={contentRef}>
+            {displayEntries.length === 0 ? (
+              <p className="text-xs opacity-40 font-mono">
+                No log entries yet…
+              </p>
+            ) : (
+              displayEntries.map((e, i) => <EntryRow key={i} entry={e} />)
+            )}
+          </div>
         </div>
 
         {!pinToBottom && (
