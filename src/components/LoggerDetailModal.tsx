@@ -194,6 +194,38 @@ export function LoggerDetailModal({ loggerId, onClose }: Props): JSX.Element {
               <dd className="font-mono">
                 {modeConfig ?? <span className="opacity-40">none</span>}
               </dd>
+              <dt className="opacity-60">Configs</dt>
+              <dd className="font-mono flex flex-wrap gap-x-3 gap-y-0.5">
+                {logger.configs.length === 0 ? (
+                  <span className="opacity-40">none</span>
+                ) : (
+                  // Every config this logger can run, as in the Dashboard's
+                  // dropdown: the active one at full strength, the others
+                  // dimmed, and the mode default marked.
+                  logger.configs.map(configId => (
+                    <span
+                      key={configId}
+                      className={
+                        configId === logger.active_config
+                          ? "font-semibold"
+                          : "opacity-60"
+                      }
+                      title={
+                        configId === logger.active_config
+                          ? "Active config"
+                          : undefined
+                      }
+                    >
+                      {configId}
+                      {configId === modeConfig && (
+                        <span className="font-sans font-normal opacity-60 ml-1">
+                          (mode default)
+                        </span>
+                      )}
+                    </span>
+                  ))
+                )}
+              </dd>
               {activity && (
                 <>
                   <dt className="opacity-60">Data</dt>
