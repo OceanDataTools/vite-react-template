@@ -181,7 +181,7 @@ const ApiKeyModal = ({
             <legend className="fieldset-legend">Key Name</legend>
             <input
               type="text"
-              className="w-full border p-2 rounded"
+              className={`input w-full ${errors.keyName ? "input-error" : ""}`}
               {...register("keyName")}
               readOnly={mode === "reissue"}
             />
@@ -205,7 +205,7 @@ const ApiKeyModal = ({
             </label>
             <input
               type="date"
-              className="w-full border p-2 rounded"
+              className="input w-full"
               {...register("expiresAt")}
               readOnly={neverExpires}
             />
@@ -215,7 +215,7 @@ const ApiKeyModal = ({
           <fieldset className="fieldset">
             <legend className="fieldset-legend">Permissions</legend>
             {mode === "reissue" && (
-              <p className="text-xs text-gray-500 mb-2">
+              <p className="text-xs text-base-content/60 mb-2">
                 Permissions cannot be changed.
               </p>
             )}
@@ -233,9 +233,9 @@ const ApiKeyModal = ({
               </p>
             )}
             {routes.length > 0 && (
-              <div className="border rounded">
+              <div className="border border-base-300 rounded-box">
                 {mode === "create" && (
-                  <label className="label cursor-pointer text-sm px-2 py-1 border-b">
+                  <label className="label cursor-pointer text-sm px-2 py-1 border-b border-base-300">
                     <input
                       ref={selectAllRef}
                       type="checkbox"
