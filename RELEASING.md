@@ -26,6 +26,7 @@ This repo follows [SemVer](https://semver.org/) (`MAJOR.MINOR.PATCH`):
    ```
 
    Commit, PR into `dev`, and merge via the GitHub UI. (The bump can't go in the release PR itself — that PR's source branch is `dev`, and nothing is pushed directly to `dev`.)
+
 3. Confirm CI is green on `dev`.
 4. Open a PR from `dev` into `main` via the GitHub UI, titled `Release vX.Y.Z`.
 5. Get the PR reviewed and merge it into `main` via the GitHub UI, with **Create a merge commit**.
@@ -60,6 +61,7 @@ v2.0.2, the first release taken in this way, is a worked example: vite-react-tem
    ```
 
    Resolve any conflicts, keeping the project's intent and `main`'s improvements. **Don't hand-merge lockfiles:** run `npm install` (take either side's `package-lock.json` first, then regenerate it).
+
 3. **Check:** lint, format check, type-check, tests and build, and a build on an install of the project, including the pages the release touched. Note in the tracking issue what conflicted and how each was resolved.
 4. **PR into `<project>_dev`,** merged with **Create a merge commit**. Not squashed: a squash would drop `main`'s commits from the branch's history, so it would no longer follow `main`.
 5. **Sync PR from `<project>_dev` into `<project>`,** with **Create a merge commit**, as for any sync.
