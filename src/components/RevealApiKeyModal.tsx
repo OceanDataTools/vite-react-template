@@ -32,10 +32,10 @@ const RevealApiKeyModal: React.FC<RevealApiKeyModalProps> = ({
     <dialog ref={dialogRef} className="modal" onClose={handleClose}>
       <div className="modal-box">
         <h3 className="font-bold text-xl">API Key Created</h3>
-        <p className="text-sm mb-4 text-gray-500">
+        <p className="text-sm mb-4 text-base-content/60">
           Copy and store this key securely. You won't see it again.
         </p>
-        <div className="flex items-center bg-base-300 p-3 rounded text-sm font-mono mb-4">
+        <div className="flex items-center bg-base-300 p-3 rounded-box text-sm font-mono mb-4">
           <span className="flex-1 break-all">{keyValue}</span>
           <button
             type="button"
